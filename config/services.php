@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'cas' => [
+        'server'       => env('CAS_SERVER', 'https://id.pnj.ac.id/cas'),
+        'service'      => env('CAS_SERVICE_URL', 'http://localhost:8081'),
+        'verify_ssl'   => env('CAS_VERIFY_SSL', true),
+        'rest_enabled' => env('CAS_REST_ENABLED', false),
+           'local_login' => env('AUTH_LOCAL_ENABLED', false),
+    ],
 ];
