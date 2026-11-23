@@ -2,105 +2,166 @@
 
 namespace App\Services;
 
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use RuntimeException;
 
+/**
+ * Klien web service SISTER (sandbox). Kredensial hanya dibaca di server dari config/.env.
+ */
 class SisterClient
 {
     private ?string $token = null;
 
-    private function http()
+    private function base(): PendingRequest
     {
-        return Http::timeout(config('sister.timeout'))
-            ->connectTimeout(30)
-            ->when(! config('sister.verify_ssl'), fn ($req) => $req->withoutVerifying())
-            ->acceptJson();
+        return Http::baseUrl(rtrim(config('sister.base_url'), '/'))
+            ->withOptions(['verify' => config('sister.verify_ssl')])
+            ->acceptJson()
+            ->timeout((int) config('sister.timeout', 30));
     }
 
-    public function token(): string
+    private function http(): PendingRequest
+    {
+        return $this->base()->withToken($this->token());
+    }
+
+    private function token(): string
     {
         if ($this->token) {
             return $this->token;
         }
 
-        $response = $this->http()
-            ->asJson()
-            ->post(config('sister.base_url') . '/authorize', [
-                'username'    => config('sister.username'),
-                'password'    => config('sister.password'),
-                'id_pengguna' => config('sister.id_pengguna'),
-            ]);
+        $res = $this->base()->post('/authorize', [
+            'username'    => config('sister.username'),
+            'password'    => config('sister.password'),
+            'id_pengguna' => config('sister.id_pengguna'),
+        ]);
 
-        if ($response->failed()) {
+        // Sesuaikan baris ini kalau nama field token di responsmu berbeda
+        $token = $res->json('token') ?? $res->json('access_token') ?? $res->json('data.token');
+
+        if (!$res->successful() || !$token) {
             throw new RuntimeException(
-                "Gagal /authorize (HTTP {$response->status()}): " . Str::limit($response->body(), 500)
+                "Gagal mengambil token SISTER ({$res->status()}): " . Str::limit($res->body(), 200)
             );
-        }
-
-        $token = $response->json('token') ?? $response->json('data.token');
-
-        if (! $token) {
-            throw new RuntimeException('Token tidak ditemukan di respons /authorize.');
         }
 
         return $this->token = $token;
     }
 
-    /** GET ke SISTER dengan Bearer token, mengembalikan JSON array. */
+    /** GET dengan pengambilan token otomatis. 404 dianggap "tidak ada data". */
     public function get(string $path, array $query = []): array
     {
-        $url = config('sister.base_url') . $path;
+        $res = $this->http()->get($path, $query);
 
-        $response = $this->http()
-            ->withToken($this->token())
-            ->get($url, $query);
+        if ($res->status() === 401) {          // token kedaluwarsa: ambil ulang sekali
+            $this->token = null;
+            $res = $this->http()->get($path, $query);
+        }
 
-        if ($response->failed()) {
-            $fullUrl = $url . ($query ? '?' . http_build_query($query) : '');
+        if ($res->status() === 404) {
+            return [];
+        }
+
+        if ($res->failed()) {
             throw new RuntimeException(
-                "Gagal mengambil {$fullUrl} (HTTP {$response->status()}): " . Str::limit($response->body(), 500)
+                "SISTER GET {$path} gagal ({$res->status()}): " . Str::limit($res->body(), 200)
             );
         }
 
-        $data = $response->json();
-        if (! is_array($data)) {
-            throw new RuntimeException("Respons {$path} bukan JSON array.");
-        }
-
-        return $data;
+        return $res->json() ?? [];
     }
 
-    /** Data BKD pengajaran (GET /bkd/ajar). */
-    public function bkdAjar(string $idSdm, ?string $semester = null): array
+    /** Respons berupa daftar: boleh langsung array atau dibungkus {"data": [...]}. */
+    private function daftar(string $path, array $query = []): array
     {
-        $template = config('sister.activity_path');
-        if (! $template) {
-            throw new RuntimeException('SISTER_ACTIVITY_PATH belum diisi di .env.');
+        $json = $this->get($path, $query);
+
+        if (array_is_list($json)) {
+            return $json;
         }
 
-        $usesPlaceholder = str_contains($template, '{id_sdm}');
+        return is_array($json['data'] ?? null) ? $json['data'] : [];
+    }
 
-        return $this->get(
-            str_replace('{id_sdm}', $idSdm, $template),
-            array_filter([
-                'id_sdm' => $usesPlaceholder ? null : $idSdm,
-                'id_smt' => $semester,
-            ])
+    // Path endpoint dibaca dari config/sister.php (activity_path, teaching_path), ada nilai bawaan
+    private function path(string $kunci, string $bawaan): string
+    {
+        $p = config("sister.{$kunci}") ?: $bawaan;
+
+        return '/' . ltrim($p, '/');
+    }
+
+    // Kalau path memuat {id_sdm}, id masuk ke path; kalau tidak, dikirim sebagai query
+    private function daftarDosen(string $path, string $idSdm, array $query): array
+    {
+        if (str_contains($path, '{id_sdm}')) {
+            return $this->daftar(str_replace('{id_sdm}', $idSdm, $path), $query);
+        }
+
+        return $this->daftar($path, ['id_sdm' => $idSdm] + $query);
+    }
+
+    // Endpoint 1: BKD ajar yang sudah disetujui asesor
+    public function bkdAjar(string $idSdm, string $idSmt): array
+    {
+        return $this->daftarDosen(
+            $this->path('activity_path', '/bkd/ajar/{id_sdm}'),
+            $idSdm,
+            ['id_smt' => $idSmt]
         );
     }
 
-    /** Data pengajaran: kode MK, kelas, dll (List data pengajaran pada suatu semester). */
-    public function pengajaran(string $idSdm, ?string $semester = null): array
+    // Endpoint 2: daftar pengajaran dosen pada satu semester
+    public function pengajaran(string $idSdm, string $idSemester): array
     {
-        $path = config('sister.teaching_path');
-        if (! $path) {
-            throw new RuntimeException('SISTER_PENGAJARAN_PATH belum diisi di .env.');
-        }
+        return $this->daftarDosen(
+            $this->path('teaching_path', '/pengajaran'),
+            $idSdm,
+            ['id_semester' => $idSemester]
+        );
+    }
 
-        return $this->get($path, array_filter([
-            'id_sdm'      => $idSdm,
-            'id_semester' => $semester,
-        ]));
+    // Endpoint 3: detail satu pengajaran (prodi dan jumlah pertemuan)
+    public function detailPengajaran(string $id): array
+    {
+        // Ambil bagian path sebelum placeholder, mis. /pengajaran/{id_sdm} -> /pengajaran
+        $dasar = rtrim(strtok($this->path('teaching_path', '/pengajaran'), '{'), '/');
+
+        $json = $this->get("{$dasar}/{$id}");
+
+        return isset($json['data']) && is_array($json['data']) ? $json['data'] : $json;
+    }
+
+        // Pencarian dosen di /referensi/sdm (query: nama / nip, atau kosong = semua)
+    public function cariSdm(array $query = []): array
+    {
+        return $this->daftar($this->path('sdm_path', '/referensi/sdm'), $query);
+    }
+
+    // Endpoint 4: laporan akhir BKD per semester (simpulan_asesor, id_jabfung)
+    public function laporanAkhirBkd(string $idSdm): array
+    {
+        return $this->daftarDosen($this->path('laporan_bkd_path', '/bkd/laporan_akhir_bkd'), $idSdm, []);
+    }
+
+    // Endpoint 5: referensi jabatan fungsional (id, nama)
+    public function referensiJabatanFungsional(): array
+    {
+        return $this->daftar($this->path('jabfung_ref_path', '/referensi/jabatan_fungsional'));
+    }
+
+    // Endpoint 6: riwayat jabatan fungsional dosen
+    public function riwayatJabatanFungsional(string $idSdm): array
+    {
+        return $this->daftarDosen($this->path('jabfung_path', '/jabatan_fungsional'), $idSdm, []);
+    }
+
+    // Endpoint 7: riwayat kepangkatan / golongan dosen
+    public function riwayatKepangkatan(string $idSdm): array
+    {
+        return $this->daftarDosen($this->path('kepangkatan_path', '/kepangkatan'), $idSdm, []);
     }
 }

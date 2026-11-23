@@ -1,56 +1,42 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { honorApi } from '../../HonorApi';
+import { tarifHonorApi } from '../../TarifHonorApi';
+import { useSinkronisasi } from './UseSinkronisasi';
+import PanelSinkronisasi from './PanelSinkronisasi';
+
+const GAYA_STATUS = {
+  berhasil: { label: 'Berhasil', ok: true },
+  sebagian: { label: 'Sebagian', ok: false, kuning: true },
+  gagal: { label: 'Gagal', ok: false },
+  dibatalkan: { label: 'Dibatalkan', ok: false, kuning: true },
+};
+
+const formatWaktu = (iso) => {
+  if (!iso) return '-';
+  const d = new Date(String(iso).replace(' ', 'T'));
+  if (Number.isNaN(d.getTime())) return String(iso);
+  return d.toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' }) +
+    ', ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
+};
 
 export default function DashboardAdminInput() {
-  // State untuk menangani efek loading saat sinkronisasi
-  const [isSyncing, setIsSyncing] = useState(false);
-  
-  // State log sinkronisasi (Menghapus 'Oleh' dan menambah contoh data 'Gagal')
-  const [syncLogs, setSyncLogs] = useState([
-    { 
-      id: 1, 
-      date: "24 Oktober 2026, 14:30", 
-      status: "Berhasil", 
-      message: "Memperbarui beban mengajar dosen." 
-    },
-    { 
-      id: 2, 
-      date: "20 Oktober 2026, 09:15", 
-      status: "Berhasil", 
-      message: "Memperbarui beban mengajar dosen." 
-    },
-    { 
-      id: 3, 
-      date: "18 Oktober 2026, 11:20", 
-      status: "Gagal", 
-      message: "Gagal terhubung ke server SISTER (Connection Timeout)." 
-    }
-  ]);
-
-  // State untuk membuka/menutup Modal Log
+  // Riwayat sinkronisasi dari database
+  const [syncLogs, setSyncLogs] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [jumlahTarif, setJumlahTarif] = useState(null);
 
-  // Fungsi simulasi tarik data dari API SISTER
-  const handleSyncSister = () => {
-    setIsSyncing(true);
-    
-    setTimeout(() => {
-      setIsSyncing(false);
-      
-      const now = new Date();
-      const options = { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' };
-      const formattedDate = now.toLocaleDateString('id-ID', options).replace('.', ':');
+  const muatRiwayat = () => honorApi.riwayat().then(setSyncLogs).catch(() => {});
 
-      const newLog = {
-        id: Date.now(),
-        date: formattedDate,
-        status: "Berhasil",
-        message: "Memperbarui beban mengajar dosen."
-      };
-      
-      setSyncLogs([newLog, ...syncLogs]);
-      alert("Sinkronisasi SISTER berhasil! Data beban mengajar dosen telah diperbarui.");
-    }, 2500);
-  };
+  const { semester, smt, setSmt, labelSmt, pesanError, berjalan: isSyncing, progres, hasil, mulai, batalkan } =
+    useSinkronisasi({ onSelesai: muatRiwayat });
+
+  useEffect(() => {
+    muatRiwayat();
+    tarifHonorApi
+      .daftar()
+      .then((d) => setJumlahTarif(d.filter((t) => !t.kedaluwarsa).length))
+      .catch(() => setJumlahTarif(null));
+  }, []);
 
   return (
     <div className="flex-1 w-full bg-[#f8fafc] font-sans p-8 relative">
@@ -65,9 +51,26 @@ export default function DashboardAdminInput() {
           
           {/* Area Tombol */}
           <div className="flex items-center gap-3">
+            {/* Pemilih Periode Tahun Pelajaran */}
+            <div className="flex items-center bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm">
+              <i className="fa-regular fa-calendar text-slate-400 mr-2.5 text-[14px]"></i>
+              <select
+                value={smt}
+                onChange={(e) => setSmt(e.target.value)}
+                disabled={isSyncing}
+                className="bg-transparent text-[14px] font-bold text-slate-700 focus:outline-none cursor-pointer"
+              >
+                {semester.map((x) => (
+                  <option key={x.kode} value={x.kode}>
+                    {x.label} ({x.kode})
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Tombol Riwayat (Secondary) */}
             <button 
-              onClick={() => setIsModalOpen(true)}
+              onClick={() => { muatRiwayat(); setIsModalOpen(true); }}
               className="flex items-center gap-2 px-5 py-3 rounded-xl font-bold text-[14px] bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-800 transition-all shadow-sm active:scale-95"
             >
               <i className="fa-solid fa-clock-rotate-left"></i>
@@ -76,7 +79,7 @@ export default function DashboardAdminInput() {
 
             {/* Tombol Sinkronisasi (Primary Biru Solid) */}
             <button 
-              onClick={handleSyncSister}
+              onClick={mulai}
               disabled={isSyncing}
               className={`flex items-center gap-2.5 px-6 py-3 rounded-xl font-bold text-[14px] transition-all duration-200 shadow-md active:scale-95 ${
                 isSyncing 
@@ -90,6 +93,11 @@ export default function DashboardAdminInput() {
           </div>
         </div>
         
+        {pesanError && (
+          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 text-red-600 text-[14px] font-medium px-4 py-3">{pesanError}</div>
+        )}
+        <PanelSinkronisasi berjalan={isSyncing} progres={progres} hasil={hasil} labelSmt={labelSmt} onBatal={batalkan} />
+
         {/* Card Statistik Admin Input */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-[800px]">
           
@@ -98,7 +106,7 @@ export default function DashboardAdminInput() {
               <i className="fa-solid fa-tags text-[#2563EB] text-[26px] transform -rotate-90"></i>
             </div>
             <div>
-              <div className="text-[26px] font-extrabold text-[#0F172A] leading-none mb-1.5">86</div>
+              <div className="text-[26px] font-extrabold text-[#0F172A] leading-none mb-1.5">{jumlahTarif ?? '-'}</div>
               <div className="text-[15px] text-slate-500 font-medium">Total Baris Tarif Aktif</div>
             </div>
           </div>
@@ -152,7 +160,17 @@ export default function DashboardAdminInput() {
                 </div>
               ) : (
                 <div className="flex flex-col gap-4">
-                  {syncLogs.map((log) => (
+                  {syncLogs.map((row) => {
+                    const g = GAYA_STATUS[row.status] || GAYA_STATUS.gagal;
+                    const log = {
+                      id: row.id,
+                      date: formatWaktu(row.waktu),
+                      status: g.ok ? 'Berhasil' : 'Gagal',
+                      label: g.label,
+                      kuning: g.kuning,
+                      message: `${row.periode}: ${row.pesan || ''}`,
+                    };
+                    return (
                     <div key={log.id} className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex gap-4 items-start">
                       
                       {/* Icon Dinamis (Biru untuk Berhasil, Merah untuk Gagal) */}
@@ -172,22 +190,25 @@ export default function DashboardAdminInput() {
                           <span className={`inline-flex px-2.5 py-1 rounded-full border text-[11px] font-bold ${
                             log.status === "Berhasil" 
                               ? 'border-green-200 bg-green-50 text-green-700' 
+                              : log.kuning
+                              ? 'border-amber-200 bg-amber-50 text-amber-700'
                               : 'border-red-200 bg-red-50 text-red-600'
                           }`}>
-                            {log.status}
+                            {log.label}
                           </span>
                         </div>
                         
                         {/* Pesan Keterangan */}
                         <p className={`text-[13px] font-medium ${
-                          log.status === "Berhasil" ? 'text-slate-500' : 'text-red-500'
+                          log.status === "Berhasil" ? 'text-slate-500' : log.kuning ? 'text-amber-600' : 'text-red-500'
                         }`}>
                           {log.message}
                         </p>
                       </div>
 
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

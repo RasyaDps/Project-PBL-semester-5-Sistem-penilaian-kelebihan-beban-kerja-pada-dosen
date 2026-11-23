@@ -1,0 +1,126 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Services\Bkd\HonorKelasService;
+use App\Services\SisterClient;
+use App\Support\SemesterHelper;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Sinkronisasi BKD dari SISTER yang dipicu dari web (Dashboard Super Admin).
+ * Satu permintaan = satu dosen, supaya halaman bisa menampilkan progres dan tidak kena batas waktu.
+ */
+class SinkronController extends Controller
+{
+    /** GET /api/semester : periode dari 2021 Ganjil sampai semester terkini, terbaru dulu */
+    public function semester(): JsonResponse
+    {
+        return response()->json(['data' => SemesterHelper::daftar((string) config('honor.semester_awal', '20211'))]);
+    }
+
+    /**
+     * GET /api/sinkron/dosen : semua pegawai yang punya id_sdm (dosen tetap, part-time, dan lainnya).
+     * Honor tetap hanya dihitung untuk dosen tetap; yang lain hanya ditarik data BKD-nya.
+     */
+    public function dosen(): JsonResponse
+    {
+        $rows = DB::table('pegawai as p')
+            ->leftJoin('dosen_tetap as dt', 'dt.nip', '=', 'p.nip')
+            ->leftJoin('dosen_partime as dp', 'dp.nip', '=', 'p.nip')
+            ->whereNotNull('p.id_sdm')->where('p.id_sdm', '!=', '')
+            ->orderBy('p.nama_pegawai')
+            ->get(['p.nip', 'p.id_sdm', 'p.nama_pegawai', 'dt.nip as tetap', 'dp.nip as partime', 'dt.kelompok_dosen']);
+
+        return response()->json([
+            'data' => $rows->map(fn ($r) => [
+                'nip' => $r->nip,
+                'idSdm' => $r->id_sdm,
+                'nama' => $r->nama_pegawai,
+                'jenis' => $r->tetap ? 'tetap' : ($r->partime ? 'partime' : null),
+                'kelompok' => $r->kelompok_dosen,
+            ])->values(),
+            'tanpaIdSdm' => DB::table('pegawai')->where(fn ($q) => $q->whereNull('id_sdm')->orWhere('id_sdm', ''))->count(),
+        ]);
+    }
+
+    /** GET /api/sinkron/riwayat : 50 sinkronisasi terakhir */
+    public function riwayat(): JsonResponse
+    {
+        $rows = DB::table('sinkron_log')->orderByDesc('id')->limit(50)->get();
+
+        return response()->json(['data' => $rows->map(fn ($r) => [
+            'id' => $r->id,
+            'periode' => SemesterHelper::label($r->id_smt),
+            'kodePeriode' => $r->id_smt,
+            'status' => $r->status,
+            'total' => $r->total,
+            'berhasil' => $r->berhasil,
+            'kosong' => $r->kosong,
+            'dilewati' => $r->dilewati,
+            'gagal' => $r->gagal,
+            'pesan' => $r->pesan,
+            'waktu' => $r->created_at,
+        ])->values()]);
+    }
+
+    /** POST /api/sinkron/riwayat : dipanggil halaman setelah satu putaran sinkronisasi selesai */
+    public function catat(Request $request): JsonResponse
+    {
+        $d = $request->validate([
+            'smt' => 'required|string',
+            'status' => 'required|in:berhasil,sebagian,gagal,dibatalkan',
+            'total' => 'required|integer|min:0',
+            'berhasil' => 'required|integer|min:0',
+            'kosong' => 'required|integer|min:0',
+            'dilewati' => 'required|integer|min:0',
+            'gagal' => 'required|integer|min:0',
+            'pesan' => 'nullable|string|max:2000',
+        ]);
+        if (!SemesterHelper::valid($d['smt'])) {
+            return response()->json(['message' => 'Periode tidak valid.'], 422);
+        }
+        $id = DB::table('sinkron_log')->insertGetId([
+            'id_smt' => $d['smt'], 'status' => $d['status'], 'total' => $d['total'], 'berhasil' => $d['berhasil'],
+            'kosong' => $d['kosong'], 'dilewati' => $d['dilewati'], 'gagal' => $d['gagal'], 'pesan' => $d['pesan'] ?? null,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return response()->json(['message' => 'Riwayat dicatat.', 'id' => $id], 201);
+    }
+
+    /** POST /api/sinkron/proses {smt, nip} */
+    public function proses(Request $request, SisterClient $sister): JsonResponse
+    {
+        $d = $request->validate(['smt' => 'required|string', 'nip' => 'required|string']);
+        if (!SemesterHelper::valid($d['smt']) || strcmp($d['smt'], (string) config('honor.semester_awal', '20211')) < 0
+            || strcmp($d['smt'], SemesterHelper::terkini()) > 0) {
+            return response()->json(['message' => 'Periode tidak valid.', 'errors' => ['smt' => ['Periode tidak valid.']]], 422);
+        }
+
+        $pegawai = DB::table('pegawai')->where('nip', $d['nip'])->first(['nip', 'id_sdm', 'nama_pegawai']);
+        if (!$pegawai) {
+            return response()->json(['message' => 'Pegawai tidak ditemukan.'], 404);
+        }
+        if (!$pegawai->id_sdm) {
+            return response()->json(['data' => ['status' => 'dilewati', 'pesan' => ['id_sdm kosong di data pegawai'],
+                'nip' => $pegawai->nip, 'nama' => $pegawai->nama_pegawai]]);
+        }
+
+        @set_time_limit(180);
+        $hasil = (new HonorKelasService($sister))->proses($pegawai->id_sdm, $d['smt'], $pegawai->nip, $pegawai->nama_pegawai);
+
+        return response()->json(['data' => [
+            'status' => $hasil['status'],            // ok | kosong | gagal
+            'pesan' => $hasil['pesan'],
+            'nip' => $pegawai->nip,
+            'nama' => $pegawai->nama_pegawai,
+            'kelompok' => $hasil['kelompok'],
+            'kelas' => $hasil['kelas'],
+            'honor' => $hasil['honor'],
+        ]]);
+    }
+}

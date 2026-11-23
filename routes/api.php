@@ -1,0 +1,41 @@
+<?php
+use App\Http\Controllers\Api\TarifHonorController;
+use App\Http\Controllers\Api\PegawaiController;
+use Illuminate\Support\Facades\Route;
+use App\Http\Controllers\Api\HonorController;
+use App\Http\Controllers\Api\SinkronController;
+use App\Http\Controllers\Api\AuthController;
+
+Route::get('roles', [PegawaiController::class, 'roles']);
+Route::get('pegawai', [PegawaiController::class, 'index']);
+Route::post('pegawai/cari-sister', [PegawaiController::class, 'cariSister']);
+Route::post('pegawai', [PegawaiController::class, 'store']);
+Route::put('pegawai/{nip}', [PegawaiController::class, 'update']);
+Route::delete('pegawai/{nip}', [PegawaiController::class, 'destroy']);
+
+Route::get('tarif-honor/opsi', [TarifHonorController::class, 'opsi']);
+Route::get('tarif-honor', [TarifHonorController::class, 'index']);
+Route::post('tarif-honor', [TarifHonorController::class, 'store']);
+Route::put('tarif-honor/{id}', [TarifHonorController::class, 'update']);
+Route::delete('tarif-honor/{id}', [TarifHonorController::class, 'destroy']);
+
+Route::get('semester', [SinkronController::class, 'semester']);
+Route::get('sinkron/dosen', [SinkronController::class, 'dosen']);
+Route::post('sinkron/proses', [SinkronController::class, 'proses']);
+Route::get('honor', [HonorController::class, 'index']);
+Route::get('honor/{idSdm}', [HonorController::class, 'show']); 
+Route::get('sinkron/riwayat', [SinkronController::class, 'riwayat']);
+Route::post('sinkron/riwayat', [SinkronController::class, 'catat']);
+
+Route::get('semester', [SinkronController::class, 'semester']);
+Route::get('sinkron/dosen', [SinkronController::class, 'dosen']);
+Route::post('sinkron/proses', [SinkronController::class, 'proses']);
+Route::get('sinkron/riwayat', [SinkronController::class, 'riwayat']);
+Route::post('sinkron/riwayat', [SinkronController::class, 'catat']);
+
+Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('auth/me', [AuthController::class, 'me']);
+    Route::post('auth/logout', [AuthController::class, 'logout']);
+    Route::get('auth/profil', [AuthController::class, 'profil']);
+});

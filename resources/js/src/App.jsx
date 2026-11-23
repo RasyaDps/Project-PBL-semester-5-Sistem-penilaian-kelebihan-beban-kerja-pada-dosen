@@ -3,16 +3,19 @@ import MainLayout from './layouts/MainLayout';
 import LandingPage from './pages/auth/LandingPage';
 import Login from './pages/auth/Login';
 import SelectRole from './pages/auth/SelectRole';
+import ProfilSaya from './components/ProfilSaya';
+import RequireAuth from './RequireAuth';
 
 // Import Dashboard Pimpinan
-import DashboardPimpinan from './pages/pimpinan/DashboardPimpinan';
+import DashboardPengawasan from './pages/pimpinan/DashboardPengawasan';
 import DataHonor from './pages/pimpinan/DataHonor';
 import RekapHonor from './pages/pimpinan/RekapHonor';
+import DataHonorPendidikan from './pages/pimpinan/DataHonorPendidikan';
 
 // Import Dashboard & Verifikasi Keuangan
-import DashboardKeuangan from './pages/keuangan/DashboardKeuangan';
 import DataVerifikasi from './pages/keuangan/DataVerifikasi';
 import RekapHonorKeuangan from './pages/keuangan/RekapHonorKeuangan';
+import DataVerifikasiHonorPendidikan from './pages/keuangan/DataVerifikasiHonorPendidikan';
 
 // Import Role superadmin
 import DashboardSuperAdmin from './pages/superadmin/DashboardSuperAdmin';
@@ -20,58 +23,77 @@ import ManajemenRole from './pages/superadmin/ManajemenRole';
 
 //import Role Admin Input
 import DashboardAdminInput from './pages/admin_input/DashboardAdminInput';
-import MasterTarif from './pages/admin_input/MasterTarif';
-import DokumenPerdir from './pages/admin_input/DokumenPerdir';
+import MasterData from './pages/admin_input/MasterData';
+
 
 // Import Role Dosen
 import DashboardDosen from './pages/dosen/DashboardDosen';
 import HonorariumDosen from './pages/dosen/HonorariumDosen';
 import DistribusiSks from './pages/dosen/DistribusiSks';
+import HonorNonPengajaran from './pages/dosen/HonorNonPengajaran';
+// import honorPendidikan from './pages/dosen/HonorPendidikan';
+
 
 function App() {
   return (
     <BrowserRouter>
       <Routes>
-        {/* Rute Tanpa Layout (Halaman Auth) */}
+        {/* Rute publik (tanpa login) */}
         <Route path="/landing" element={<LandingPage />} />
         <Route path="/login" element={<Login />} />
-        <Route path="/select-role" element={<SelectRole />} />
 
-        {/* Rute Dengan Layout Utama (Mendapatkan Sidebar & Topbar) */}
+        {/* Rute yang cukup dengan login (tanpa role tertentu) */}
+        <Route element={<RequireAuth />}>
+          <Route path="/select-role" element={<SelectRole />} />
+          <Route path="/profil" element={<ProfilSaya />} />
+        </Route>
+
+        {/* Rute Dengan Layout Utama (Mendapatkan Sidebar & Topbar). Tiap grup dijaga oleh role-nya. */}
         <Route path="/" element={<MainLayout />}>
           <Route index element={<Navigate to="/landing" replace />} />
-          
+
           {/* 1. Role Pimpinan */}
-          <Route path="dashboard" element={<DashboardPimpinan />} />
-          <Route path="data-honor" element={<DataHonor />} />
-          <Route path="rekap-honor" element={<RekapHonor />} />
-          
+          <Route element={<RequireAuth role="Pimpinan" />}>
+            <Route path="dashboard" element={<DashboardPengawasan />} />
+            <Route path="data-honor" element={<DataHonor />} />
+            <Route path="rekap-honor" element={<RekapHonor />} />
+            <Route path="honor-pendidikan" element={<DataHonorPendidikan />} />
+          </Route>
+
           {/* 2. Role Keuangan */}
-          <Route path="keuangan/dashboard" element={<DashboardKeuangan />} />
-          <Route path="keuangan/verifikasi" element={<DataVerifikasi />} />
-          <Route path="keuangan/rekap-honor" element={<RekapHonorKeuangan />} />
+          <Route element={<RequireAuth role="Keuangan" />}>
+            <Route path="keuangan/dashboard" element={<DashboardPengawasan />} />
+            <Route path="keuangan/verifikasi" element={<DataVerifikasi />} />
+            <Route path="keuangan/rekap-honor" element={<RekapHonorKeuangan />} />
+            <Route path="keuangan/honor-pendidikan" element={<DataVerifikasiHonorPendidikan />} />
+          </Route>
 
           {/* 3. Role Super Admin */}
-          <Route path="superadmin/dashboard" element={<DashboardSuperAdmin />} />
-          <Route path="superadmin/manajemen-role" element={<ManajemenRole />} />
+          <Route element={<RequireAuth role="Super Admin" />}>
+            <Route path="superadmin/dashboard" element={<DashboardSuperAdmin />} />
+            <Route path="superadmin/manajemen-role" element={<ManajemenRole />} />
+          </Route>
 
           {/* 4. Role Admin Input */}
-          <Route path="admin-input/dashboard" element={<DashboardAdminInput />} />
-          {/* ---> INILAH KEKUATAN RBAC: Kita daftarkan komponen Pimpinan untuk path Admin Input! <--- */}
-          <Route path="admin-input/data-honor" element={<DataHonor />} />
-          <Route path="admin-input/rekap-honor" element={<RekapHonor />} />
-          
-          {/* Menu Khusus Admin Input */}
-          <Route path="admin-input/master-tarif" element={<MasterTarif />} />
-          <Route path="admin-input/dokumen-perdir" element={<DokumenPerdir />} />
+          <Route element={<RequireAuth role="Admin Input" />}>
+            <Route path="admin-input/dashboard" element={<DashboardAdminInput />} />
+            {/* ---> INILAH KEKUATAN RBAC: Kita daftarkan komponen Pimpinan untuk path Admin Input! <--- */}
+            <Route path="admin-input/data-honor" element={<DataHonor />} />
+            <Route path="admin-input/rekap-honor" element={<RekapHonor />} />
+
+            {/* Menu Khusus Admin Input */}
+            <Route path="admin-input/master-data" element={<MasterData />} />
+          </Route>
 
           {/* 5. Role Dosen */}
-          <Route path="dosen/dashboard" element={<DashboardDosen />} />
-          <Route path="dosen/distribusi-sks" element={<DistribusiSks />} />
-          <Route path="dosen/honorarium" element={<HonorariumDosen />} />
-          
+          <Route element={<RequireAuth role="Dosen" />}>
+            <Route path="dosen/dashboard" element={<DashboardDosen />} />
+            <Route path="dosen/distribusi-sks" element={<DistribusiSks />} />
+            <Route path="dosen/honorarium" element={<HonorariumDosen />} />
+            <Route path="dosen/honor-pendidikan" element={<honorPendidikan />} />
+            <Route path="dosen/honor-non-pengajaran" element={<HonorNonPengajaran />} />
+          </Route>
         </Route>
-        
       </Routes>
     </BrowserRouter>
   );

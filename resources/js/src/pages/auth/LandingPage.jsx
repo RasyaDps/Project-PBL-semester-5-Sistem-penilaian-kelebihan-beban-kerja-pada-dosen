@@ -28,7 +28,7 @@ export default function LandingPage() {
         {/* Placeholder Gambar Gedung (Kiri Bawah) */}
         <div className="absolute bottom-0 left-0 w-full flex justify-center pointer-events-none">
           <img 
-            src="/images/pana.png" 
+            src="images/pana.png" 
             alt="Cityscape" 
             className="w-[95%] max-h-[70vh] object-contain object-bottom opacity-90" 
           />
@@ -40,7 +40,7 @@ export default function LandingPage() {
         
         {/* 1. Vector Kiri - Diubah jadi full height (h-full) dan menempel dari atas ke bawah */}
         <img 
-          src="/images/Vector_2.png" 
+          src="images/Vector_2.png" 
           alt="Vector Decoration" 
           className="absolute top-0 left-0 h-full w-auto object-cover object-left pointer-events-none z-0" 
         />
@@ -58,7 +58,7 @@ export default function LandingPage() {
 
         {/* Logo Besar dengan Animasi Naik Turun (class: animate-float) */}
         <div className="z-10 flex flex-col items-center animate-float">
-           <img src="/images/spirit_landing.png" alt="SPIRIT INTEGRASIA" className="w-[650px] drop-shadow-2xl" />
+           <img src="images/spirit_landing.png" alt="SPIRIT INTEGRASIA" className="w-[650px] drop-shadow-2xl" />
         </div>
       </div>
 
