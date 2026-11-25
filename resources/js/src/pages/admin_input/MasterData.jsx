@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
-import { tarifHonorApi } from '../../TarifHonorApi';
+import { tarifHonorApi } from '../../tarifHonorApi';
+import TarifNonPengajaran from './TarifNonPengajaran';
 
 const JENIS_LABEL = { REGULER: 'REGULER', KERJASAMA: 'KERJA SAMA', PASCASARJANA: 'PASCASARJANA' };
 const FORM_TARIF_KOSONG = {
@@ -84,7 +85,12 @@ export default function MasterData() {
     setErrors({});
     setPesanForm('');
 
-    const payload = {
+    const payload = editId
+      ? {
+          honor: formTarif.honor === '' ? null : Number(formTarif.honor),
+          tanggal_expired: formTarif.tanggalExpired,
+        }
+      : {
       jenis: formTarif.jenis,
       pt_kerjasama: formTarif.ptKerjasama,
       kode_kerjasama: formTarif.kodeKerjasama,
@@ -313,20 +319,8 @@ export default function MasterData() {
           </div>
         )}
 
-        {/* TAB: TARIF NON-PENGAJARAN (tarif berdasarkan jumlah mahasiswa). Tabel dan UI menyusul. */}
-        {activeTab === 'nonPengajaran' && (
-          <div className="animate-fadeIn">
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-[18px] font-bold text-slate-800">Tarif Non-Pengajaran</h2>
-            </div>
-            <div className="w-full bg-white border border-dashed border-slate-300 rounded-2xl p-12 text-center text-slate-400">
-              <i className="fa-regular fa-folder-open text-3xl mb-3"></i>
-              <p className="font-bold text-slate-500">Belum ada data tarif non-pengajaran.</p>
-              <p className="text-[13px] mt-1">Tarif berdasarkan jumlah mahasiswa (pembimbingan, ujian, dsb.) akan ditampilkan di sini.</p>
-            </div>
-            {/* TODO: tabel dan form tarif non-pengajaran */}
-          </div>
-        )}
+        {/* TAB: TARIF NON-PENGAJARAN */}
+        {activeTab === 'nonPengajaran' && <TarifNonPengajaran />}
 
         {/* TAB: DOKUMEN PERDIR (belum disambungkan ke database) */}
         {activeTab === 'perdir' && (
@@ -433,6 +427,12 @@ export default function MasterData() {
 
             {/* Form Input */}
             <form onSubmit={handleSaveTarif} className="p-8 space-y-5 max-h-[78vh] overflow-y-auto">
+              {editId && (
+                <div className="rounded-xl border border-blue-100 bg-blue-50 text-blue-700 text-[13px] font-medium px-4 py-3">
+                  Yang dapat diubah hanya honor dan tanggal expired. Untuk mengganti jenis kelas atau jabatan, hapus lalu tambah tarif baru.
+                </div>
+              )}
+
               {(pesanForm || Object.keys(errors).length > 0) && (
                 <div className="rounded-xl border border-red-200 bg-red-50 text-red-600 text-[13px] font-medium px-4 py-3">
                   {pesanForm && <div className="font-bold">{pesanForm}</div>}
@@ -449,8 +449,9 @@ export default function MasterData() {
                 </label>
                 <select 
                   value={formTarif.jenis}
+                  disabled={!!editId}
                   onChange={(e) => setFormTarif({...formTarif, jenis: e.target.value})}
-                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 font-semibold text-slate-800 focus:outline-none focus:border-[#1687F5] focus:bg-white transition-colors text-[14px] cursor-pointer"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 font-semibold text-slate-800 focus:outline-none focus:border-[#1687F5] focus:bg-white transition-colors text-[14px] disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed cursor-pointer"
                 >
                   <option value="">(tidak diisi)</option>
                   <option value="REGULER">REGULER</option>
@@ -469,9 +470,10 @@ export default function MasterData() {
                     type="text"
                     list="opsi-pt"
                     value={formTarif.ptKerjasama}
+                  disabled={!!editId}
                     onChange={(e) => setFormTarif({...formTarif, ptKerjasama: e.target.value})}
                     placeholder="Kosongkan untuk reguler"
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 font-semibold text-slate-800 focus:outline-none focus:border-[#1687F5] focus:bg-white transition-colors text-[14px]"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 font-semibold text-slate-800 focus:outline-none focus:border-[#1687F5] focus:bg-white transition-colors text-[14px] disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                   />
                   <datalist id="opsi-pt">
                     {opsi.ptKerjasama.map((v) => (
@@ -486,10 +488,11 @@ export default function MasterData() {
                   <input
                     type="text"
                     value={formTarif.kodeKerjasama}
+                  disabled={!!editId}
                     onChange={(e) => setFormTarif({...formTarif, kodeKerjasama: e.target.value})}
                     placeholder="CIT, BDK"
                     maxLength={10}
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 font-semibold text-slate-800 focus:outline-none focus:border-[#1687F5] focus:bg-white transition-colors text-[14px]"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 font-semibold text-slate-800 focus:outline-none focus:border-[#1687F5] focus:bg-white transition-colors text-[14px] disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -503,17 +506,18 @@ export default function MasterData() {
                   type="text"
                   list="opsi-jenis-kelas"
                   value={formTarif.jenisKelas}
+                  disabled={!!editId}
                   onChange={(e) => setFormTarif({...formTarif, jenisKelas: e.target.value})}
                   placeholder="Reguler, CCIT, atau Teknik Informatika - CCIT"
                   required
-                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 font-semibold text-slate-800 focus:outline-none focus:border-[#1687F5] focus:bg-white transition-colors text-[14px]"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 font-semibold text-slate-800 focus:outline-none focus:border-[#1687F5] focus:bg-white transition-colors text-[14px] disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                 />
                 <datalist id="opsi-jenis-kelas">
                   {opsi.jenisKelas.map((v) => (
                     <option key={v} value={v} />
                   ))}
                 </datalist>
-                <p className="text-[12px] text-slate-500 mt-1.5">
+                <p className={`text-[12px] text-slate-500 mt-1.5 ${editId ? 'hidden' : ''}`}>
                   Harus sama dengan jenis kelas yang dibaca dari BKD (program studi + CCIT/MSU), karena dipakai untuk mencocokkan tarif.
                 </p>
               </div>
@@ -527,17 +531,18 @@ export default function MasterData() {
                   type="text"
                   list="opsi-jabatan"
                   value={formTarif.jabatan}
+                  disabled={!!editId}
                   onChange={(e) => setFormTarif({...formTarif, jabatan: e.target.value})}
                   placeholder="Lektor  atau  Lektor III/c-Penata"
                   required
-                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 font-semibold text-slate-800 focus:outline-none focus:border-[#1687F5] focus:bg-white transition-colors text-[14px]"
+                  className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 font-semibold text-slate-800 focus:outline-none focus:border-[#1687F5] focus:bg-white transition-colors text-[14px] disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                 />
                 <datalist id="opsi-jabatan">
                   {opsi.jabatan.map((v) => (
                     <option key={v} value={v} />
                   ))}
                 </datalist>
-                <p className="text-[12px] text-slate-500 mt-1.5">
+                <p className={`text-[12px] text-slate-500 mt-1.5 ${editId ? 'hidden' : ''}`}>
                   Tulis jabatan saja (mis. Lektor) bila tarif sama untuk semua golongan. Tulis lengkap bila beda per golongan.
                 </p>
               </div>
@@ -555,7 +560,7 @@ export default function MasterData() {
                     value={formTarif.honor}
                     onChange={(e) => setFormTarif({...formTarif, honor: e.target.value})}
                     required
-                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 font-semibold text-slate-800 focus:outline-none focus:border-[#1687F5] focus:bg-white transition-colors text-[14px]"
+                    className="w-full bg-slate-50 border border-slate-300 rounded-xl px-4 py-3 font-semibold text-slate-800 focus:outline-none focus:border-[#1687F5] focus:bg-white transition-colors text-[14px] disabled:bg-slate-100 disabled:text-slate-500 disabled:cursor-not-allowed"
                   />
                 </div>
 

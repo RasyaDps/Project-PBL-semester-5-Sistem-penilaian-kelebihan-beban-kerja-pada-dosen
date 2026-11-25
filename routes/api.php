@@ -5,6 +5,7 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\Api\HonorController;
 use App\Http\Controllers\Api\SinkronController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\TarifNonPengajaranController;
 
 Route::get('roles', [PegawaiController::class, 'roles']);
 Route::get('pegawai', [PegawaiController::class, 'index']);
@@ -38,4 +39,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('auth/me', [AuthController::class, 'me']);
     Route::post('auth/logout', [AuthController::class, 'logout']);
     Route::get('auth/profil', [AuthController::class, 'profil']);
+
+    Route::get('tarif-non-pengajaran', [TarifNonPengajaranController::class, 'index']);
+Route::put('tarif-non-pengajaran/{id}', [TarifNonPengajaranController::class, 'update']);
+
+Route::post('sinkron/proses-non-pengajaran', [SinkronController::class, 'prosesNonPengajaran']);
 });

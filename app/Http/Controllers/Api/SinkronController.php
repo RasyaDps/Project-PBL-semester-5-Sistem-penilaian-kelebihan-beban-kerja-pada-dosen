@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\Bkd\HonorKelasService;
+use App\Services\Bkd\NonPengajaranService;
 use App\Services\SisterClient;
 use App\Support\SemesterHelper;
 use Illuminate\Http\JsonResponse;
@@ -19,7 +20,7 @@ class SinkronController extends Controller
     /** GET /api/semester : periode dari 2021 Ganjil sampai semester terkini, terbaru dulu */
     public function semester(): JsonResponse
     {
-        return response()->json(['data' => SemesterHelper::daftar((string) config('honor.semester_awal', '20211'))]);
+        return response()->json(['data' => SemesterHelper::daftar((string) config('sister.honor.semester_awal', '20211'))]);
     }
 
     /**
@@ -96,7 +97,7 @@ class SinkronController extends Controller
     public function proses(Request $request, SisterClient $sister): JsonResponse
     {
         $d = $request->validate(['smt' => 'required|string', 'nip' => 'required|string']);
-        if (!SemesterHelper::valid($d['smt']) || strcmp($d['smt'], (string) config('honor.semester_awal', '20211')) < 0
+        if (!SemesterHelper::valid($d['smt']) || strcmp($d['smt'], (string) config('sister.honor.semester_awal', '20211')) < 0
             || strcmp($d['smt'], SemesterHelper::terkini()) > 0) {
             return response()->json(['message' => 'Periode tidak valid.', 'errors' => ['smt' => ['Periode tidak valid.']]], 422);
         }
@@ -121,6 +122,32 @@ class SinkronController extends Controller
             'kelompok' => $hasil['kelompok'],
             'kelas' => $hasil['kelas'],
             'honor' => $hasil['honor'],
+        ]]);
+    }
+
+    /** POST /api/sinkron/proses-non-pengajaran {smt, nip} : tahap kedua sinkronisasi (non-pengajaran dan penunjang) */
+    public function prosesNonPengajaran(Request $request, SisterClient $sister): JsonResponse
+    {
+        $d = $request->validate(['smt' => 'required|string', 'nip' => 'required|string']);
+        if (!SemesterHelper::valid($d['smt']) || strcmp($d['smt'], (string) config('sister.honor.semester_awal', '20211')) < 0
+            || strcmp($d['smt'], SemesterHelper::terkini()) > 0) {
+            return response()->json(['message' => 'Periode tidak valid.', 'errors' => ['smt' => ['Periode tidak valid.']]], 422);
+        }
+        $pegawai = DB::table('pegawai')->where('nip', $d['nip'])->first(['nip', 'id_sdm', 'nama_pegawai']);
+        if (!$pegawai) {
+            return response()->json(['message' => 'Pegawai tidak ditemukan.'], 404);
+        }
+        if (!$pegawai->id_sdm) {
+            return response()->json(['data' => ['status' => 'dilewati', 'pesan' => ['id_sdm kosong di data pegawai'],
+                'nip' => $pegawai->nip, 'nama' => $pegawai->nama_pegawai]]);
+        }
+
+        @set_time_limit(180);
+        $hasil = (new NonPengajaranService($sister))->proses($pegawai->id_sdm, $d['smt'], $pegawai->nip, $pegawai->nama_pegawai);
+
+        return response()->json(['data' => [
+            'status' => $hasil['status'], 'pesan' => $hasil['pesan'], 'jumlah' => $hasil['jumlah'],
+            'nip' => $pegawai->nip, 'nama' => $pegawai->nama_pegawai,
         ]]);
     }
 }

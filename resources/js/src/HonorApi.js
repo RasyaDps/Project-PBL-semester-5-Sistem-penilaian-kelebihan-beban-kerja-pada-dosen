@@ -54,6 +54,9 @@ export const honorApi = {
   // memproses SATU dosen untuk satu semester
   prosesDosen: async (smt, nip) =>
     (await request('/sinkron/proses', { method: 'POST', body: JSON.stringify({ smt, nip }) })).data,
+  // tahap 2 sinkronisasi: non-pengajaran dan penunjang SATU dosen untuk satu semester
+  prosesNonPengajaran: async (smt, nip) =>
+    (await request('/sinkron/proses-non-pengajaran', { method: 'POST', body: JSON.stringify({ smt, nip }) })).data,
   // ringkasan per dosen: { data, semester, pphPersen }
   daftar: (smt, q = '') =>
     request(`/honor?smt=${encodeURIComponent(smt)}&q=${encodeURIComponent(q)}`),
