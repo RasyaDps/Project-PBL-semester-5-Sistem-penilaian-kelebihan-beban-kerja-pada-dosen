@@ -3,20 +3,23 @@ const BASE =
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) || '/api';
 
 async function request(path, options = {}) {
-  let token = null;
+  let csrf = null;
   try {
-    token = localStorage.getItem('token');
+    const m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+    csrf = m ? decodeURIComponent(m[1]) : null;
   } catch (e) {
-    token = null;
+    csrf = null;
   }
   let res;
   try {
     res = await fetch(`${BASE}${path}`, {
       ...options,
+      credentials: 'same-origin',
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        'X-Requested-With': 'XMLHttpRequest',
+        ...(csrf ? { 'X-XSRF-TOKEN': csrf } : {}),
       },
     });
   } catch (e) {

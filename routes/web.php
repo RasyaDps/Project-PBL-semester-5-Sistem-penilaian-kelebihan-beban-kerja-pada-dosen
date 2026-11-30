@@ -6,14 +6,20 @@ use App\Http\Controllers\SsoDebugController;
 use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\SisterBkdController;
 use App\Http\Controllers\Api\PegawaiController;
+use App\Http\Controllers\Api\AuthController as ApiAuthController;
+use App\Http\Controllers\Api\DistribusiSksController;
+
 
 Route::prefix('api')->group(function () {
-    Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1');
+    // login biasa (NIP + password), sesi guard "akun"
+    Route::post('auth/login', [ApiAuthController::class, 'login'])->middleware('throttle:10,1');
 
-    Route::middleware('auth')->group(function () {
-        Route::get('/me', [AuthController::class, 'me']);
-        Route::post('/select-role', [AuthController::class, 'selectRole']);
-        Route::post('/logout', [AuthController::class, 'logout']);
+    Route::middleware('auth:akun')->group(function () {
+        Route::get('auth/me', [ApiAuthController::class, 'me']);
+        Route::post('auth/logout', [ApiAuthController::class, 'logout']);
+        Route::get('auth/profil', [ApiAuthController::class, 'profil']);
+
+        Route::get('distribusi-sks', [DistribusiSksController::class, 'index']);
     });
 });
 
@@ -37,3 +43,4 @@ Route::post('pegawai/cari-sister', [PegawaiController::class, 'cariSister']);
 Route::post('pegawai', [PegawaiController::class, 'store']);
 Route::put('pegawai/{nip}', [PegawaiController::class, 'update']);
 Route::delete('pegawai/{nip}', [PegawaiController::class, 'destroy']);
+

@@ -114,4 +114,29 @@ return [
 
     'password_timeout' => env('AUTH_PASSWORD_TIMEOUT', 10800),
 
+    'guards' => [
+    'web' => [
+        'driver' => 'session',
+        'provider' => 'users',
+    ],
+
+    // tambahkan ini
+    'akun' => [
+        'driver' => 'session',
+        'provider' => 'akun',
+    ],
+],
+
+'providers' => [
+    'users' => [
+        'driver' => 'eloquent',
+        'model' => env('AUTH_MODEL', App\Models\User::class),
+    ],
+
+    // tambahkan ini
+    'akun' => [
+        'driver' => 'eloquent',
+        'model' => App\Models\Akun::class,
+    ],
+],
 ];

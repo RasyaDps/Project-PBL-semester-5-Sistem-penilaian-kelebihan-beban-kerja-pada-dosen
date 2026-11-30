@@ -3,6 +3,8 @@ import { honorApi } from '../../HonorApi';
 import { tarifHonorApi } from '../../TarifHonorApi';
 import { useSinkronisasi } from './UseSinkronisasi';
 import PanelSinkronisasi from './PanelSinkronisasi';
+import { useSinkronAcademia } from '../../useSinkronAcademia';
+import PanelSinkronAcademia from './PanelSinkronAcademia';
 
 const GAYA_STATUS = {
   berhasil: { label: 'Berhasil', ok: true },
@@ -30,6 +32,10 @@ export default function DashboardAdminInput() {
   const { semester, smt, setSmt, labelSmt, pesanError, berjalan: isSyncing, progres, hasil, mulai, batalkan } =
     useSinkronisasi({ onSelesai: muatRiwayat });
 
+  // Sinkronisasi Academia (distribusi SKS): periode dipakai bersama dengan SISTER
+  const academia = useSinkronAcademia({ smt, labelSmt, onSelesai: muatRiwayat });
+  const sibuk = isSyncing || academia.berjalan;
+
   useEffect(() => {
     muatRiwayat();
     tarifHonorApi
@@ -50,14 +56,14 @@ export default function DashboardAdminInput() {
           </div>
           
           {/* Area Tombol */}
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             {/* Pemilih Periode Tahun Pelajaran */}
             <div className="flex items-center bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm">
               <i className="fa-regular fa-calendar text-slate-400 mr-2.5 text-[14px]"></i>
               <select
                 value={smt}
                 onChange={(e) => setSmt(e.target.value)}
-                disabled={isSyncing}
+                disabled={sibuk}
                 className="bg-transparent text-[14px] font-bold text-slate-700 focus:outline-none cursor-pointer"
               >
                 {semester.map((x) => (
@@ -77,18 +83,32 @@ export default function DashboardAdminInput() {
               Riwayat
             </button>
 
-            {/* Tombol Sinkronisasi (Primary Biru Solid) */}
+            {/* Tombol Sinkronisasi SISTER (Primary Biru Solid) */}
             <button 
               onClick={mulai}
-              disabled={isSyncing}
+              disabled={sibuk}
               className={`flex items-center gap-2.5 px-6 py-3 rounded-xl font-bold text-[14px] transition-all duration-200 shadow-md active:scale-95 ${
-                isSyncing 
+                sibuk 
                   ? 'bg-slate-300 text-white cursor-not-allowed' 
                   : 'bg-[#1687F5] hover:bg-blue-600 text-white shadow-blue-500/20'
               }`}
             >
               <i className={`fa-solid fa-rotate ${isSyncing ? 'animate-spin' : ''}`}></i>
-              {isSyncing ? 'Menarik Data...' : 'Sinkronisasi'}
+              {isSyncing ? 'Menarik Data SISTER...' : 'Sinkronisasi SISTER'}
+            </button>
+
+            {/* Tombol Sinkronisasi Academia (distribusi SKS) */}
+            <button 
+              onClick={academia.mulai}
+              disabled={sibuk}
+              className={`flex items-center gap-2.5 px-6 py-3 rounded-xl font-bold text-[14px] transition-all duration-200 shadow-md active:scale-95 ${
+                sibuk 
+                  ? 'bg-slate-300 text-white cursor-not-allowed' 
+                  : 'bg-[#7C3AED] hover:bg-violet-700 text-white shadow-violet-500/20'
+              }`}
+            >
+              <i className={`fa-solid fa-rotate ${academia.berjalan ? 'animate-spin' : ''}`}></i>
+              {academia.berjalan ? 'Menarik Data Academia...' : 'Sinkronisasi Academia'}
             </button>
           </div>
         </div>
@@ -96,6 +116,10 @@ export default function DashboardAdminInput() {
         {pesanError && (
           <div className="mb-6 rounded-xl border border-red-200 bg-red-50 text-red-600 text-[14px] font-medium px-4 py-3">{pesanError}</div>
         )}
+        {academia.pesanError && (
+          <div className="mb-6 rounded-xl border border-red-200 bg-red-50 text-red-600 text-[14px] font-medium px-4 py-3">{academia.pesanError}</div>
+        )}
+        <PanelSinkronAcademia berjalan={academia.berjalan} progres={academia.progres} hasil={academia.hasil} labelSmt={labelSmt} onBatal={academia.batalkan} />
         <PanelSinkronisasi berjalan={isSyncing} progres={progres} hasil={hasil} labelSmt={labelSmt} onBatal={batalkan} />
 
         {/* Card Statistik Admin Input */}
@@ -141,7 +165,7 @@ export default function DashboardAdminInput() {
             <div className="px-8 py-6 border-b border-slate-100 flex justify-between items-center bg-white shrink-0">
               <div>
                 <h2 className="text-[20px] font-extrabold text-slate-800">Riwayat Sinkronisasi</h2>
-                <p className="text-[14px] text-slate-500 font-medium mt-1">Catatan pembaruan data dari server SISTER.</p>
+                <p className="text-[14px] text-slate-500 font-medium mt-1">Catatan pembaruan data dari server SISTER dan Academia.</p>
               </div>
               <button 
                 onClick={() => setIsModalOpen(false)}
@@ -168,7 +192,7 @@ export default function DashboardAdminInput() {
                       status: g.ok ? 'Berhasil' : 'Gagal',
                       label: g.label,
                       kuning: g.kuning,
-                      message: `${row.periode}: ${row.pesan || ''}`,
+                      message: `[${row.sumber === 'academia' ? 'Academia' : 'SISTER'}] ${row.periode}: ${row.pesan || ''}`,
                     };
                     return (
                     <div key={log.id} className="bg-white border border-slate-200 rounded-xl p-5 shadow-sm flex gap-4 items-start">

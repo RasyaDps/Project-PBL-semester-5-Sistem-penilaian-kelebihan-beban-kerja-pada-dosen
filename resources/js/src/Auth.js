@@ -1,5 +1,6 @@
-// Sesi login di browser: token, data pengguna, dan role yang sedang aktif.
-// Token memakai kunci 'token' yang sama dengan HonorApi / PegawaiApi / TarifHonorApi.
+// Sesi login di browser: data pengguna dan role yang sedang aktif.
+// Login yang sebenarnya ada di sesi (cookie) Laravel; di sini hanya salinan data pengguna untuk tampilan.
+// K_TOKEN hanya untuk membersihkan token sisa versi lama.
 const K_TOKEN = 'token';
 const K_USER = 'user';
 const K_ROLE = 'role_aktif';
@@ -43,8 +44,6 @@ export const pathDashboard = (role) => DASHBOARD_ROLE[kanonik(role)] || null;
 // Role milik pengguna (nama persis dari database) yang setara dengan nama baku tertentu
 export const cocokRole = (roles, nama) => (roles || []).find((r) => kanonik(r) && kanonik(r) === kanonik(nama)) || null;
 
-export const getToken = () => baca(K_TOKEN);
-
 export function getUser() {
   try {
     const mentah = baca(K_USER);
@@ -59,7 +58,7 @@ export const getRoles = () => {
   return Array.isArray(r) ? r : [];
 };
 
-export const sudahLogin = () => Boolean(getToken() && getUser());
+export const sudahLogin = () => Boolean(getUser());
 
 // Role aktif: yang dipilih pengguna; bila hanya punya satu role, itulah role aktifnya
 export function getActiveRole() {
@@ -71,8 +70,8 @@ export function getActiveRole() {
 
 export const setActiveRole = (role) => tulis(K_ROLE, role);
 
-export function simpanSesi({ token, user }) {
-  tulis(K_TOKEN, token);
+export function simpanSesi({ user }) {
+  tulis(K_TOKEN, null);
   tulis(K_USER, JSON.stringify(user));
   tulis(K_ROLE, null);
 }

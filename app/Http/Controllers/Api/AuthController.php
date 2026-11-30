@@ -6,12 +6,14 @@ use App\Http\Controllers\Controller;
 use App\Models\Akun;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Str;
 
 /**
- * Login tanpa SSO (NIP + password dari tabel akun) memakai token Sanctum.
+ * Login tanpa SSO: NIP + password dari tabel akun, memakai sesi (cookie) bawaan Laravel lewat guard "akun".
+ * Tanpa paket tambahan. Route-nya ada di routes/web.php (group web membawa sesi dan CSRF).
  * Role dibaca dari pegawai_role. Role aktif dipilih di sisi halaman (satu akun boleh punya beberapa role).
  */
 class AuthController extends Controller
@@ -40,24 +42,25 @@ class AuthController extends Controller
             return response()->json(['message' => 'Akun ini belum memiliki role. Hubungi administrator.'], 403);
         }
 
+        Auth::guard('akun')->login($akun);
+        $request->session()->regenerate(); // id sesi baru setelah login (mencegah session fixation)
         DB::table('akun')->where('nip', $akun->nip)->update(['terakhir_login' => now()]);
 
-        return response()->json([
-            'token' => $akun->createToken('web')->plainTextToken,
-            'user' => $this->user($akun->nip),
-        ]);
+        return response()->json(['user' => $this->user($akun->nip)]);
     }
 
-    /** GET /api/auth/me : data pengguna terbaru (role bisa berubah sejak login) */
+    /** GET /api/auth/me : data pengguna terbaru (role bisa berubah sejak login); 401 bila sesi sudah habis */
     public function me(Request $request): JsonResponse
     {
-        return response()->json(['user' => $this->user($request->user()->nip)]);
+        return response()->json(['user' => $this->user($request->user('akun')->nip)]);
     }
 
-    /** POST /api/auth/logout : mencabut token yang sedang dipakai */
+    /** POST /api/auth/logout : mengakhiri sesi */
     public function logout(Request $request): JsonResponse
     {
-        $request->user()->currentAccessToken()?->delete();
+        Auth::guard('akun')->logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
 
         return response()->json(['message' => 'Berhasil keluar.']);
     }
@@ -65,7 +68,7 @@ class AuthController extends Controller
     /** GET /api/auth/profil : profil pengguna yang sedang login (hanya baca) */
     public function profil(Request $request): JsonResponse
     {
-        $nip = $request->user()->nip;
+        $nip = $request->user('akun')->nip;
         $p = DB::table('pegawai as p')
             ->leftJoin('dosen_tetap as dt', 'dt.nip', '=', 'p.nip')
             ->leftJoin('dosen_partime as dp', 'dp.nip', '=', 'p.nip')

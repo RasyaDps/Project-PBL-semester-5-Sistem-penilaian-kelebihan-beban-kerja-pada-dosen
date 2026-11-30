@@ -1,11 +1,7 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, Link } from 'react-router-dom';
 import { authApi } from '../../AuthApi';
 import { simpanSesi, perbaruiUser, sudahLogin, tujuanSetelahLogin } from '../../Auth';
-
-// Login SSO belum bisa dipakai. Ubah SSO_AKTIF menjadi true dan isi SSO_URL (route SSO di Laravel) bila sudah siap.
-const SSO_AKTIF = false;
-const SSO_URL = '/sso/login';
 
 export default function Login() {
   const navigate = useNavigate();
@@ -54,10 +50,6 @@ export default function Login() {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleSso = () => {
-    if (SSO_AKTIF) window.location.href = SSO_URL;
   };
 
   return (
@@ -142,24 +134,13 @@ export default function Login() {
               {loading ? 'Memproses...' : 'Masuk'}
             </button>
 
-            {/* Pemisah */}
-            <div className="flex items-center gap-4">
-              <div className="flex-1 h-[1px] bg-slate-200"></div>
-              <span className="text-[13px] font-bold text-slate-400">atau</span>
-              <div className="flex-1 h-[1px] bg-slate-200"></div>
-            </div>
-
-            {/* Tombol SSO */}
-            <button
-              type="button"
-              onClick={handleSso}
-              disabled={!SSO_AKTIF}
-              title={SSO_AKTIF ? '' : 'Login SSO belum tersedia'}
-              className="border-2 border-slate-200 text-slate-700 text-center py-3.5 rounded-xl font-bold text-[15px] transition-all enabled:hover:border-[#2b88d8] enabled:hover:text-[#2b88d8] disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              <i className="fa-solid fa-shield-halved mr-2"></i>
-              Masuk dengan SSO{!SSO_AKTIF && <span className="font-medium text-[13px]"> (belum tersedia)</span>}
-            </button>
+            {/* Tautan ke halaman login SSO (halaman terpisah) */}
+            <p className="text-center text-[14px] font-medium text-slate-500">
+              Punya akun SSO?{' '}
+              <Link to="/login-sso" className="font-bold text-[#2b88d8] hover:text-[#1a6ebd] transition-colors">
+                Masuk dengan SSO
+              </Link>
+            </p>
           </form>
         </div>
 

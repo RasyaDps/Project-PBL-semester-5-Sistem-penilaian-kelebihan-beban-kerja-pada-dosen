@@ -1,26 +1,32 @@
 // Pembungkus fetch untuk API Laravel (dipakai tarifHonorApi.js; pegawaiApi.js boleh dialihkan ke sini nanti).
-// Base URL: VITE_API_URL (default '/api'). Token: localStorage 'token' (sesuaikan dengan cara loginmu).
+// Base URL: VITE_API_URL (default '/api'). Login: sesi (cookie) Laravel.
 const BASE =
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) || '/api';
 
-function headers() {
-  let token = null;
+function tokenCsrf() {
   try {
-    token = localStorage.getItem('token');
+    const m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : null;
   } catch (e) {
-    token = null;
+    return null;
   }
+}
+
+// Login memakai sesi (cookie) Laravel: cookie ikut terkirim otomatis, permintaan non-GET membawa token XSRF
+function headers() {
+  const csrf = tokenCsrf();
   return {
     Accept: 'application/json',
     'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    'X-Requested-With': 'XMLHttpRequest',
+    ...(csrf ? { 'X-XSRF-TOKEN': csrf } : {}),
   };
 }
 
 export async function request(path, options = {}) {
   let res;
   try {
-    res = await fetch(`${BASE}${path}`, { ...options, headers: headers() });
+    res = await fetch(`${BASE}${path}`, { ...options, credentials: 'same-origin', headers: headers() });
   } catch (e) {
     const err = new Error('Tidak dapat menghubungi server.');
     err.errors = {};

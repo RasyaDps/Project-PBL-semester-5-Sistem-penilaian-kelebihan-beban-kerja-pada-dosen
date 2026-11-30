@@ -4,7 +4,9 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\Bkd\HonorKelasService;
+use App\Services\AcademiaClient;
 use App\Services\Bkd\NonPengajaranService;
+use App\Services\DistribusiSksService;
 use App\Services\SisterClient;
 use App\Support\SemesterHelper;
 use Illuminate\Http\JsonResponse;
@@ -48,10 +50,12 @@ class SinkronController extends Controller
         ]);
     }
 
-    /** GET /api/sinkron/riwayat : 50 sinkronisasi terakhir */
-    public function riwayat(): JsonResponse
+    /** GET /api/sinkron/riwayat?sumber=sister|academia : 50 sinkronisasi terakhir (semua sumber bila sumber kosong) */
+    public function riwayat(Request $request): JsonResponse
     {
-        $rows = DB::table('sinkron_log')->orderByDesc('id')->limit(50)->get();
+        $sumber = (string) $request->query('sumber', '');
+        $rows = DB::table('sinkron_log')->when(in_array($sumber, ['sister', 'academia'], true), fn ($q) => $q->where('sumber', $sumber))
+            ->orderByDesc('id')->limit(50)->get();
 
         return response()->json(['data' => $rows->map(fn ($r) => [
             'id' => $r->id,
@@ -64,6 +68,7 @@ class SinkronController extends Controller
             'dilewati' => $r->dilewati,
             'gagal' => $r->gagal,
             'pesan' => $r->pesan,
+            'sumber' => $r->sumber ?? 'sister',
             'waktu' => $r->created_at,
         ])->values()]);
     }
@@ -80,6 +85,7 @@ class SinkronController extends Controller
             'dilewati' => 'required|integer|min:0',
             'gagal' => 'required|integer|min:0',
             'pesan' => 'nullable|string|max:2000',
+            'sumber' => 'nullable|in:sister,academia',
         ]);
         if (!SemesterHelper::valid($d['smt'])) {
             return response()->json(['message' => 'Periode tidak valid.'], 422);
@@ -87,6 +93,7 @@ class SinkronController extends Controller
         $id = DB::table('sinkron_log')->insertGetId([
             'id_smt' => $d['smt'], 'status' => $d['status'], 'total' => $d['total'], 'berhasil' => $d['berhasil'],
             'kosong' => $d['kosong'], 'dilewati' => $d['dilewati'], 'gagal' => $d['gagal'], 'pesan' => $d['pesan'] ?? null,
+            'sumber' => $d['sumber'] ?? 'sister',
             'created_at' => now(), 'updated_at' => now(),
         ]);
 
@@ -144,6 +151,32 @@ class SinkronController extends Controller
 
         @set_time_limit(180);
         $hasil = (new NonPengajaranService($sister))->proses($pegawai->id_sdm, $d['smt'], $pegawai->nip, $pegawai->nama_pegawai);
+
+        return response()->json(['data' => [
+            'status' => $hasil['status'], 'pesan' => $hasil['pesan'], 'jumlah' => $hasil['jumlah'],
+            'nip' => $pegawai->nip, 'nama' => $pegawai->nama_pegawai,
+        ]]);
+    }
+
+    /** POST /api/sinkron/proses-academia {smt, nip} : distribusi SKS satu dosen dari Academia */
+    public function prosesAcademia(Request $request, AcademiaClient $academia): JsonResponse
+    {
+        $d = $request->validate(['smt' => 'required|string', 'nip' => 'required|string']);
+        if (!SemesterHelper::valid($d['smt']) || strcmp($d['smt'], (string) config('sister.honor.semester_awal', '20211')) < 0
+            || strcmp($d['smt'], SemesterHelper::terkini()) > 0) {
+            return response()->json(['message' => 'Periode tidak valid.', 'errors' => ['smt' => ['Periode tidak valid.']]], 422);
+        }
+        $pegawai = DB::table('pegawai')->where('nip', $d['nip'])->first(['nip', 'id_sdm', 'nama_pegawai']);
+        if (!$pegawai) {
+            return response()->json(['message' => 'Pegawai tidak ditemukan.'], 404);
+        }
+        if (!$pegawai->id_sdm) {
+            return response()->json(['data' => ['status' => 'dilewati', 'pesan' => ['id_sdm kosong di data pegawai'],
+                'nip' => $pegawai->nip, 'nama' => $pegawai->nama_pegawai]]);
+        }
+
+        @set_time_limit(120);
+        $hasil = (new DistribusiSksService($academia))->proses($pegawai->id_sdm, $d['smt'], $pegawai->nip);
 
         return response()->json(['data' => [
             'status' => $hasil['status'], 'pesan' => $hasil['pesan'], 'jumlah' => $hasil['jumlah'],

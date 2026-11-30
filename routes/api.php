@@ -6,6 +6,9 @@ use App\Http\Controllers\Api\HonorController;
 use App\Http\Controllers\Api\SinkronController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\TarifNonPengajaranController;
+use App\Http\Controllers\Api\HonorNonPengajaranController;
+use App\Http\Controllers\Api\DistribusiSksController;
+use App\Http\Controllers\Api\VerifikasiHonorController;
 
 Route::get('roles', [PegawaiController::class, 'roles']);
 Route::get('pegawai', [PegawaiController::class, 'index']);
@@ -35,7 +38,7 @@ Route::get('sinkron/riwayat', [SinkronController::class, 'riwayat']);
 Route::post('sinkron/riwayat', [SinkronController::class, 'catat']);
 
 Route::post('auth/login', [AuthController::class, 'login'])->middleware('throttle:10,1');
-Route::middleware('auth:sanctum')->group(function () {
+Route::middleware(['web', 'auth:akun'])->group(function () {
     Route::get('auth/me', [AuthController::class, 'me']);
     Route::post('auth/logout', [AuthController::class, 'logout']);
     Route::get('auth/profil', [AuthController::class, 'profil']);
@@ -44,4 +47,13 @@ Route::middleware('auth:sanctum')->group(function () {
 Route::put('tarif-non-pengajaran/{id}', [TarifNonPengajaranController::class, 'update']);
 
 Route::post('sinkron/proses-non-pengajaran', [SinkronController::class, 'prosesNonPengajaran']);
+
+Route::get('honor-non-pengajaran', [HonorNonPengajaranController::class, 'index']);
+Route::get('honor-non-pengajaran/{idSdm}', [HonorNonPengajaranController::class, 'show']);
+
+Route::get('honor-saya', [HonorController::class, 'saya']);
+Route::get('honor-non-pengajaran-saya', [HonorNonPengajaranController::class, 'saya']);
+
+Route::post('verifikasi-honor/{jenis}', [VerifikasiHonorController::class, 'simpan']);
+Route::post('sinkron/proses-academia', [SinkronController::class, 'prosesAcademia']);
 });

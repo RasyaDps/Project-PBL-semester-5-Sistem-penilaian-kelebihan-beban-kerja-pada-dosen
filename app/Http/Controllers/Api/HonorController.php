@@ -24,7 +24,7 @@ class HonorController extends Controller
             return response()->json(['message' => 'Periode tidak valid.'], 422);
         }
         $q = mb_strtolower(trim((string) $request->query('q', '')));
-        $pph = (float) config('honor.pph_persen', 12);
+        $pph = (float) config('sister.honor.pph_persen', 12);
 
         $kelas = DB::table('kelas_bkd')->where('id_smt', $smt)->orderBy('mata_kuliah')->orderBy('kelas')->get()->groupBy('id_sdm');
         $pegawai = DB::table('pegawai as p')
@@ -61,7 +61,25 @@ class HonorController extends Controller
         usort($data, fn ($a, $b) => strcmp($a['nama'], $b['nama']));
 
         return response()->json(['data' => $data, 'semester' => ['kode' => $smt, 'label' => SemesterHelper::label($smt)],
-            'pphPersen' => $pph, 'kalikanTatapMuka' => (bool) config('honor.kalikan_tatap_muka', true)]);
+            'pphPersen' => $pph, 'kalikanTatapMuka' => (bool) config('sister.honor.kalikan_tatap_muka', true)]);
+    }
+
+    /**
+     * GET /api/honor-saya?smt= : rincian kelas dosen yang SEDANG LOGIN.
+     * Dosen dicari dari NIP akun ke pegawai.id_sdm; request tidak menerima id dosen, jadi tidak bisa melihat dosen lain.
+     */
+    public function saya(Request $request): JsonResponse
+    {
+        $akun = $request->user('akun');
+        if (!$akun) {
+            return response()->json(['message' => 'Sesi habis. Silakan login ulang.'], 401);
+        }
+        $idSdm = DB::table('pegawai')->where('nip', $akun->nip)->value('id_sdm');
+        if (!$idSdm) {
+            return response()->json(['message' => 'Akun Anda belum terhubung ke id_sdm di data pegawai.'], 404);
+        }
+
+        return $this->show($request, (string) $idSdm);
     }
 
     /** GET /api/honor/{idSdm}?smt= : rincian kelas satu dosen */
@@ -83,7 +101,7 @@ class HonorController extends Controller
         $jenis = HonorKelasService::jenisDosen($nip);
         $v = DB::table('verifikasi_honor')->where('id_sdm', $idSdm)->where('id_smt', $smt)->first();
 
-        $pph = (float) config('honor.pph_persen', 12);
+        $pph = (float) config('sister.honor.pph_persen', 12);
         $kelas = $rows->map(fn ($r) => LaporanHonor::kelas($r))->all();
 
         return response()->json(['data' => [
@@ -99,7 +117,7 @@ class HonorController extends Controller
             'sumberKelompok' => $sumber,
             'semester' => ['kode' => $smt, 'label' => SemesterHelper::label($smt)],
             'pphPersen' => $pph,
-            'kalikanTatapMuka' => (bool) config('honor.kalikan_tatap_muka', true),
+            'kalikanTatapMuka' => (bool) config('sister.honor.kalikan_tatap_muka', true),
             'verifikasi' => [
                 'status' => $v->status ?? 'belum',
                 'label' => LaporanHonor::labelVerifikasi($v->status ?? null),

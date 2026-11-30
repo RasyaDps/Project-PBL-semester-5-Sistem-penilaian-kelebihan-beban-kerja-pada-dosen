@@ -1,26 +1,32 @@
 // API Sinkronisasi dan Data Honor BKD. Berdiri sendiri: tidak membutuhkan http.js.
-// Base URL: VITE_API_URL (default '/api'). Token: localStorage 'token'.
+// Base URL: VITE_API_URL (default '/api'). Login: sesi (cookie) Laravel.
 const BASE =
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) || '/api';
 
-function headers() {
-  let token = null;
+function tokenCsrf() {
   try {
-    token = localStorage.getItem('token');
+    const m = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+    return m ? decodeURIComponent(m[1]) : null;
   } catch (e) {
-    token = null;
+    return null;
   }
+}
+
+// Login memakai sesi (cookie) Laravel: cookie ikut terkirim otomatis, permintaan non-GET membawa token XSRF
+function headers() {
+  const csrf = tokenCsrf();
   return {
     Accept: 'application/json',
     'Content-Type': 'application/json',
-    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    'X-Requested-With': 'XMLHttpRequest',
+    ...(csrf ? { 'X-XSRF-TOKEN': csrf } : {}),
   };
 }
 
 async function request(path, options = {}) {
   let res;
   try {
-    res = await fetch(`${BASE}${path}`, { ...options, headers: headers() });
+    res = await fetch(`${BASE}${path}`, { ...options, credentials: 'same-origin', headers: headers() });
   } catch (e) {
     const err = new Error('Tidak dapat menghubungi server.');
     err.errors = {};
@@ -49,17 +55,35 @@ export const honorApi = {
     const b = await request('/sinkron/dosen');
     return { dosen: b.data || [], tanpaIdSdm: b.tanpaIdSdm || 0 };
   },
-  riwayat: async () => (await request('/sinkron/riwayat')).data || [],
+  riwayat: async (sumber = '') => (await request(`/sinkron/riwayat${sumber ? `?sumber=${sumber}` : ''}`)).data || [],
   catatRiwayat: (payload) => request('/sinkron/riwayat', { method: 'POST', body: JSON.stringify(payload) }),
   // memproses SATU dosen untuk satu semester
   prosesDosen: async (smt, nip) =>
     (await request('/sinkron/proses', { method: 'POST', body: JSON.stringify({ smt, nip }) })).data,
+  // sinkronisasi Academia: distribusi SKS SATU dosen untuk satu semester
+  prosesAcademia: async (smt, nip) =>
+    (await request('/sinkron/proses-academia', { method: 'POST', body: JSON.stringify({ smt, nip }) })).data,
+  // distribusi SKS dosen yang sedang login (server memakai akun login, bukan parameter)
+  distribusiSks: async (smt) => (await request(`/distribusi-sks?smt=${encodeURIComponent(smt)}`)).data,
+  // honor pengajaran dan non-pengajaran dosen yang sedang login (server memakai akun login, bukan parameter)
+  honorSaya: async (smt) => (await request(`/honor-saya?smt=${encodeURIComponent(smt)}`)).data,
+  nonPengajaranSaya: async (smt) => (await request(`/honor-non-pengajaran-saya?smt=${encodeURIComponent(smt)}`)).data,
+  // verifikasi Keuangan: jenis 'pengajaran' | 'non-pengajaran'; status 'terverifikasi' | 'ditolak' (ditolak wajib catatan)
+  // -> { status, label, catatan, pada }
+  verifikasi: async (jenis, idSdm, smt, status, catatan = '') =>
+    (await request(`/verifikasi-honor/${jenis}`, { method: 'POST', body: JSON.stringify({ idSdm, smt, status, catatan }) })).data,
   // tahap 2 sinkronisasi: non-pengajaran dan penunjang SATU dosen untuk satu semester
   prosesNonPengajaran: async (smt, nip) =>
     (await request('/sinkron/proses-non-pengajaran', { method: 'POST', body: JSON.stringify({ smt, nip }) })).data,
   // ringkasan per dosen: { data, semester, pphPersen }
   daftar: (smt, q = '') =>
     request(`/honor?smt=${encodeURIComponent(smt)}&q=${encodeURIComponent(q)}`),
+  // honor non-pengajaran dan penunjang: ringkasan per dosen { data, jurusan, pphPersen, semester }
+  nonPengajaranDaftar: (smt, jurusan = '', q = '') =>
+    request(`/honor-non-pengajaran?smt=${encodeURIComponent(smt)}&jurusan=${encodeURIComponent(jurusan)}&q=${encodeURIComponent(q)}`),
+  // rincian per jenis kegiatan satu dosen
+  nonPengajaranDetail: async (idSdm, smt) =>
+    (await request(`/honor-non-pengajaran/${encodeURIComponent(idSdm)}?smt=${encodeURIComponent(smt)}`)).data,
   // rincian kelas satu dosen
   detail: async (idSdm, smt) =>
     (await request(`/honor/${encodeURIComponent(idSdm)}?smt=${encodeURIComponent(smt)}`)).data,

@@ -1,5 +1,10 @@
+import { useEffect, useState } from 'react';
 import { Navigate, Outlet, useLocation } from 'react-router-dom';
-import { sudahLogin, getRoles, getActiveRole, setActiveRole, pathDashboard, cocokRole } from './Auth';
+import { authApi } from './AuthApi';
+import { sudahLogin, getRoles, getActiveRole, setActiveRole, pathDashboard, cocokRole, perbaruiUser } from './Auth';
+
+// Sesi di server diperiksa sekali setiap halaman dimuat (salinan di browser bisa tertinggal setelah sesi habis)
+let sudahDiperiksa = false;
 
 /**
  * Penjaga route.
@@ -9,9 +14,32 @@ import { sudahLogin, getRoles, getActiveRole, setActiveRole, pathDashboard, coco
  */
 export default function RequireAuth({ role, children }) {
   const lokasi = useLocation();
+  const [periksa, setPeriksa] = useState(sudahLogin() && !sudahDiperiksa);
+
+  useEffect(() => {
+    if (!periksa) return undefined;
+    let batal = false;
+    authApi
+      .me()
+      .then((user) => perbaruiUser(user))
+      .catch(() => {
+        // 401: AuthApi sudah menghapus sesi. Gangguan jaringan: pengguna tidak dikunci keluar.
+      })
+      .finally(() => {
+        if (batal) return;
+        sudahDiperiksa = true;
+        setPeriksa(false);
+      });
+    return () => {
+      batal = true;
+    };
+  }, [periksa]);
 
   if (!sudahLogin()) {
     return <Navigate to="/login" replace state={{ dari: lokasi.pathname }} />;
+  }
+  if (periksa) {
+    return <div className="min-h-screen flex items-center justify-center text-slate-400 font-bold">Memuat...</div>;
   }
 
   if (role) {

@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\DB;
  *
  * Sumber BKD:
  *  /bkd/ajar     id_katgiat 110402, 110403, 110300, 110501, 110502, 110601
+ *                (110601 hanya status Selesai; pembimbing utama tesis 110402 "Beban lebih" didahulukan)
  *  /bkd/tunjang  id_katgiat 141100 yang menyebut seminar proposal
  * Field BKD yang dipakai: nm_sdm, id_katgiat, judul_keg, nm_kat, stat_kegiatan, beban_sks, nilai.
  */
@@ -22,8 +23,12 @@ class NonPengajaranService
     public const KAT_AJAR = ['110402', '110403', '110300', '110501', '110502', '110601'];
     public const KAT_TUNJANG = '141100';
     private const KAT_PEMBIMBING_AKADEMIK = '110601';
+    /** Kemiripan judul minimum (0-1) agar dianggap pasangan. */
+    private const AMBANG_JUDUL = 0.9;
 
     private ?string $nama = null;
+    /** Jumlah baris BKD 110601 (semua status) pada semester yang sedang diproses. */
+    private int $jumlahPaBkd = 0;
 
     public function __construct(private SisterClient $sister)
     {
@@ -74,12 +79,28 @@ class NonPengajaranService
             return $hasil;
         }
 
+        // honor per baris (tarif SBM Gol IV/III); honor hanya dosen tetap
+        $tarif = DB::table('tarif_non_pengajaran')->get()->keyBy('kode')->map(fn ($r) => (array) $r)->all();
+        $jenis = HonorKelasService::jenisDosen($nip);
+        $golongan = $this->golongan($idSdm, $smt, $nip);
+        if (!$tarif) {
+            $hasil['pesan'][] = 'Master Tarif Non-Pengajaran kosong: honor tidak dihitung (jalankan TarifNonPengajaranSeeder).';
+        }
+        if ($golongan === null) {
+            $hasil['pesan'][] = 'Golongan dosen belum diketahui: honor non-pengajaran ditandai cek.';
+        }
+        $baris = array_map(fn ($r) => array_merge($r, HonorNonPengajaran::hitung($r, $tarif, $golongan, $jenis)), $baris);
+
         DB::transaction(function () use ($idSdm, $smt, $baris) {
             DB::table('kegiatan_non_pengajaran')->where('id_sdm', $idSdm)->where('id_smt', $smt)->delete();
             foreach (array_chunk($baris, 200) as $bagian) {
                 DB::table('kegiatan_non_pengajaran')->insert($bagian);
             }
         });
+        // data sudah diverifikasi Keuangan tetapi honor berubah setelah ditarik ulang: status dikembalikan
+        if ($pesanVerifikasi = VerifikasiHonor::periksaUlang(VerifikasiHonor::NON_PENGAJARAN, $idSdm, $smt)) {
+            $hasil['pesan'][] = $pesanVerifikasi;
+        }
         $hasil['jumlah'] = count($baris);
         $tanpa = count(array_filter($baris, fn ($r) => $r['id_aktivitas'] === null));
         if ($tanpa) {
@@ -87,6 +108,17 @@ class NonPengajaranService
         }
 
         return $hasil;
+    }
+
+    /** Golongan dosen pada semester itu: snapshot dosen_semester dulu, lalu dosen_tetap. */
+    private function golongan(string $idSdm, string $smt, ?string $nip): ?string
+    {
+        $g = DB::table('dosen_semester')->where('id_sdm', $idSdm)->where('id_smt', $smt)->value('golongan');
+        if (!$g && $nip) {
+            $g = DB::table('dosen_tetap')->where('nip', $nip)->value('golongan');
+        }
+
+        return $g ? (string) $g : null;
     }
 
     private function memenuhi(string $idSdm, string $smt): bool
@@ -103,10 +135,22 @@ class NonPengajaranService
     /** @return array{0:array,1:array} [baris /bkd/ajar terpilih, baris /bkd/tunjang sempro] */
     private function bkd(string $idSdm, string $smt): array
     {
+        $semuaAjar = $this->sister->bkdAjar($idSdm, $smt);
+        $this->jumlahPaBkd = count(array_filter($semuaAjar, fn ($r) => (string) ($r['id_katgiat'] ?? '') === self::KAT_PEMBIMBING_AKADEMIK));
         $ajar = array_values(array_filter(
-            $this->sister->bkdAjar($idSdm, $smt),
+            $semuaAjar,
             fn ($r) => in_array((string) ($r['id_katgiat'] ?? ''), self::KAT_AJAR, true)
+                // pembimbing akademik: hanya yang berstatus Selesai
+                && ((string) ($r['id_katgiat'] ?? '') !== self::KAT_PEMBIMBING_AKADEMIK
+                    || $this->norm($r['stat_kegiatan'] ?? '') === 'SELESAI')
         ));
+        // pembimbing utama tesis: yang berstatus Beban lebih didahulukan (urutan simpan dan urutan pencocokan)
+        $utamaTesis = fn ($r) => (string) ($r['id_katgiat'] ?? '') === '110402' && str_contains($this->norm($r['nm_kat'] ?? ''), 'UTAMA');
+        usort($ajar, function ($a, $b) use ($utamaTesis) {
+            $bobot = fn ($r) => $utamaTesis($r) && $this->norm($r['stat_kegiatan'] ?? '') === 'BEBAN LEBIH' ? 0 : 1;
+
+            return $bobot($a) <=> $bobot($b);
+        });
         $tunjang = array_values(array_filter(
             $this->daftar('/bkd/tunjang', ['id_sdm' => $idSdm, 'id_smt' => $smt]),
             fn ($r) => (string) ($r['id_katgiat'] ?? '') === self::KAT_TUNJANG
@@ -127,13 +171,14 @@ class NonPengajaranService
     {
         $kat = $this->norm($b['nm_kat'] ?? '');
         $judul = $this->norm($b['judul_keg'] ?? '');
-        $kandidat = [];
+        $sekategori = [];
         foreach ($pool as $i => $a) {
-            if (!$a['dipakai'] && $kat !== '' && $this->sama($kat, $this->norm($a['kategori_dosen']))) {
-                $kandidat[] = $i;
+            if ($kat !== '' && $this->sama($kat, $this->norm($a['kategori_dosen']))) {
+                $sekategori[] = $i;
             }
         }
-        foreach ($kandidat as $i) {
+        // satu aktivitas boleh dipakai beberapa baris BKD (satu baris per mahasiswa), jadi nama tidak melihat "dipakai"
+        foreach ($sekategori as $i) {
             foreach ($pool[$i]['mahasiswa'] as $m) {
                 $n = $this->norm($m['nama'] ?? '');
                 if ($n !== '' && str_contains($judul, $n)) {
@@ -143,10 +188,38 @@ class NonPengajaranService
                 }
             }
         }
-        if (count($kandidat) === 1 && (string) ($b['id_katgiat'] ?? '') === self::KAT_PEMBIMBING_AKADEMIK) {
-            $pool[$kandidat[0]]['dipakai'] = true;
+        // judul BKD (judul_keg) dibandingkan dengan judul aktivitas (/bimbingan_mahasiswa judul), tanpa melihat kategori
+        $terbaik = null;
+        $skor = 0.0;
+        foreach ($pool as $i => $a) {
+            if ($a['dipakai']) {
+                continue;
+            }
+            $x = $this->kemiripan($judul, $this->norm($a['judul']));
+            if ($x > $skor) {
+                [$skor, $terbaik] = [$x, $i];
+            }
+        }
+        if ($terbaik !== null && $skor >= self::AMBANG_JUDUL) {
+            $pool[$terbaik]['dipakai'] = true;
 
-            return [$pool[$kandidat[0]], 'kategori_tunggal'];
+            return [$pool[$terbaik], 'judul'];
+        }
+
+        $bebas = array_values(array_filter($sekategori, fn ($i) => !$pool[$i]['dipakai']));
+        if ((string) ($b['id_katgiat'] ?? '') === self::KAT_PEMBIMBING_AKADEMIK && $bebas) {
+            if (count($bebas) === 1) {
+                $pool[$bebas[0]]['dipakai'] = true;
+
+                return [$pool[$bebas[0]], $this->jumlahPaBkd > 1 ? 'urutan' : 'kategori_tunggal'];
+            }
+            // beberapa kelas bimbingan akademik: BKD tidak punya kunci ke aktivitas, jadi dipasangkan menurut urutan
+            // bila jumlah baris BKD sama dengan jumlah aktivitas
+            if ($this->jumlahPaBkd === count($sekategori)) {
+                $pool[$bebas[0]]['dipakai'] = true;
+
+                return [$pool[$bebas[0]], 'urutan'];
+            }
         }
 
         return [null, null];
@@ -284,6 +357,28 @@ class NonPengajaranService
         }
 
         return $out;
+    }
+
+    /**
+     * 1.0 bila judulnya sama persis (setelah dirapikan) atau salah satu memuat yang lain secara utuh.
+     * Selain itu kemiripan kata (Jaccard) dikali 0.99, supaya yang sama persis selalu menang.
+     * Semua kata dihitung, termasuk kode pendek seperti "6A" dan "6B", jadi kelas yang berbeda tidak dianggap sama.
+     */
+    private function kemiripan(string $a, string $b): float
+    {
+        $a = trim(preg_replace('/[^A-Z0-9]+/', ' ', $a));
+        $b = trim(preg_replace('/[^A-Z0-9]+/', ' ', $b));
+        if ($a === '' || $b === '') {
+            return 0.0;
+        }
+        if ($a === $b || str_contains(" $a ", " $b ") || str_contains(" $b ", " $a ")) {
+            return 1.0;
+        }
+        $ka = array_unique(explode(' ', $a));
+        $kb = array_unique(explode(' ', $b));
+        $gabung = count(array_unique(array_merge($ka, $kb)));
+
+        return $gabung ? 0.99 * count(array_intersect($ka, $kb)) / $gabung : 0.0;
     }
 
     private function norm(?string $t): string

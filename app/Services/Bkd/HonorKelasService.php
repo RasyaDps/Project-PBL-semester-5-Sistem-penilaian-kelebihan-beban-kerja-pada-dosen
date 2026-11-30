@@ -86,7 +86,7 @@ class HonorKelasService
             } elseif ($sumber !== 'data pegawai') {
                 $hasil['pesan'][] = "Kelompok $kel diambil dari $sumber (belum diisi di data pegawai).";
             }
-            $baris = PenghitungHonor::hitung($baris, $wajib, $maks, (bool) config('honor.kalikan_tatap_muka', true));
+            $baris = PenghitungHonor::hitung($baris, $wajib, $maks, (bool) config('sister.honor.kalikan_tatap_muka', true));
         } else {
             $alasan = $hasil['jenis'] === 'partime'
                 ? 'dosen part-time: honor mengikuti kontrak, tidak dihitung dengan pita 100%/50%'
@@ -114,6 +114,11 @@ class HonorKelasService
             $hasil['pesan'][] = 'Gagal menyimpan: ' . $e->getMessage();
 
             return $hasil;
+        }
+
+        // data sudah diverifikasi Keuangan tetapi honor berubah setelah ditarik ulang: status dikembalikan
+        if ($pesanVerifikasi = VerifikasiHonor::periksaUlang(VerifikasiHonor::PENGAJARAN, $idSdm, $smt)) {
+            $hasil['pesan'][] = $pesanVerifikasi;
         }
 
         $hasil['kelas'] = count($baris);
