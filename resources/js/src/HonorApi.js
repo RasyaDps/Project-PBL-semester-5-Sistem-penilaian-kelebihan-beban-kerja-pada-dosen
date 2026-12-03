@@ -72,6 +72,12 @@ export const honorApi = {
   // -> { status, label, catatan, pada }
   verifikasi: async (jenis, idSdm, smt, status, catatan = '') =>
     (await request(`/verifikasi-honor/${jenis}`, { method: 'POST', body: JSON.stringify({ idSdm, smt, status, catatan }) })).data,
+  // honor pengajaran per MINGGU (sumber Academia): ringkasan per dosen, rekap satu dosen, rekap dosen yang login
+  mingguanDaftar: async (smt, q = '') =>
+    request(`/honor-mingguan?smt=${encodeURIComponent(smt)}&q=${encodeURIComponent(q)}`),
+  mingguanDetail: async (idSdm, smt) =>
+    (await request(`/honor-mingguan/${encodeURIComponent(idSdm)}?smt=${encodeURIComponent(smt)}`)).data,
+  mingguanSaya: async (smt) => (await request(`/honor-mingguan-saya?smt=${encodeURIComponent(smt)}`)).data,
   // tahap 2 sinkronisasi: non-pengajaran dan penunjang SATU dosen untuk satu semester
   prosesNonPengajaran: async (smt, nip) =>
     (await request('/sinkron/proses-non-pengajaran', { method: 'POST', body: JSON.stringify({ smt, nip }) })).data,

@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import { honorApi } from '../../HonorApi';
+import RekapHonorMingguan from '../pimpinan/RekapHonorMingguan';
 
 // Panel aksi Keuangan: Tolak (wajib alasan) / Setujui, atau penanda terkunci bila sudah terverifikasi.
 function AksiVerifikasi({ status, catatan, peringatan, ringkasan, sibuk, galat, onSetujui, onTolak }) {
@@ -182,6 +183,10 @@ const LABEL_KATEGORI = {
   CEK: 'Perlu cek manual',
 };
 
+// Pilihan filter Home Base (prodi). Tambahkan prodi lain di sini; dicocokkan sebagian dengan nama homebase dari Academia.
+const HOMEBASE_OPSI = ['Teknik Informatika', 'Teknik Multimedia dan Jaringan', 'Teknik Komputer dan Jaringan'];
+const PER_HALAMAN = 10;
+
 export default function DataVerifikasi() {
   const [semester, setSemester] = useState([]);
   const [selectedSemester, setSelectedSemester] = useState('');
@@ -189,6 +194,8 @@ export default function DataVerifikasi() {
   const [dosenList, setDosenList] = useState([]);
   const [loading, setLoading] = useState(false);
   const [pesanError, setPesanError] = useState('');
+  const [filterHomebase, setFilterHomebase] = useState('');
+  const [halaman, setHalaman] = useState(1);
 
   const [viewDetail, setViewDetail] = useState(false);
   const [detail, setDetail] = useState(null);
@@ -215,7 +222,7 @@ export default function DataVerifikasi() {
     setPesanError('');
     const tunda = setTimeout(() => {
       honorApi
-        .daftar(selectedSemester, searchQuery)
+        .mingguanDaftar(selectedSemester, searchQuery)
         .then((res) => !batal && setDosenList(res.data))
         .catch((e) => !batal && setPesanError(e.message))
         .finally(() => !batal && setLoading(false));
@@ -233,7 +240,7 @@ export default function DataVerifikasi() {
     setGalatAksi('');
     setLoadingDetail(true);
     try {
-      setDetail(await honorApi.detail(item.idSdm, selectedSemester));
+      setDetail(await honorApi.mingguanDetail(item.idSdm, selectedSemester));
     } catch (e) {
       setErrorDetail(e.message);
     } finally {
@@ -259,12 +266,23 @@ export default function DataVerifikasi() {
     }
   };
 
+  const daftarTampil = dosenList.filter(
+    (d) => !filterHomebase || (d.homebase || '').toLowerCase().includes(filterHomebase.toLowerCase())
+  );
+  const totalHalaman = Math.max(1, Math.ceil(daftarTampil.length / PER_HALAMAN));
+  const halamanAktif = Math.min(halaman, totalHalaman);
+  const mulaiIdx = (halamanAktif - 1) * PER_HALAMAN;
+  const daftarHalaman = daftarTampil.slice(mulaiIdx, mulaiIdx + PER_HALAMAN);
+  const nomorHalaman = (() => {
+    const a = Math.max(1, Math.min(halamanAktif - 2, totalHalaman - 4));
+    const b = Math.min(totalHalaman, a + 4);
+    return Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  })();
+
   const labelSemester = semester.find((s) => s.kode === selectedSemester)?.label || selectedSemester;
 
   // === TAMPILAN HALAMAN DETAIL ===
   if (viewDetail) {
-    const rows = detail ? detail.kelas.flatMap((k) => pecahKelas(k, detail.kalikanTatapMuka)) : [];
-    const ring = detail?.ringkasan;
     const tetap = detail?.jenis === 'tetap';
 
     return (
@@ -351,153 +369,7 @@ export default function DataVerifikasi() {
               )}
 
               <div className="flex flex-col gap-8 w-full">
-                <div className="w-full bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm overflow-x-auto">
-                  <table className="w-full text-left border-collapse min-w-max">
-                    <thead className="bg-slate-50 border-b border-slate-200">
-                      <tr>
-                        <th className="px-6 py-5 text-[14px] font-bold text-black tracking-wider">MATA KULIAH</th>
-                        <th className="px-6 py-5 text-[14px] font-bold text-black tracking-wider text-center">KELAS</th>
-                        <th className="px-6 py-5 text-[14px] font-bold text-black tracking-wider text-center">METODE PENGAJARAN</th>
-                        <th className="px-6 py-5 text-[14px] font-bold text-black tracking-wider text-center">JUMLAH DOSEN</th>
-                        <th className="px-6 py-5 text-[14px] font-bold text-black tracking-wider text-center">KATEGORI SKS</th>
-                        <th className="px-6 py-5 text-[14px] font-bold text-black tracking-wider text-center">SKS</th>
-                        <th className="px-6 py-5 text-[14px] font-bold text-black tracking-wider text-center">TATAP MUKA</th>
-                        <th className="px-6 py-5 text-[14px] font-bold text-black tracking-wider text-right">TARIF/SKS</th>
-                        <th className="px-6 py-5 text-[14px] font-bold text-black tracking-wider text-right">SUBTOTAL</th>
-                      </tr>
-                    </thead>
-                    <tbody className="text-[14px] md:text-[15px] text-slate-700 font-medium">
-                      {rows.map((item, idx) => (
-                        <tr
-                          key={idx}
-                          className={`hover:bg-slate-50 transition-colors ${
-                            item.indukSplit ? 'border-b border-dashed border-orange-200' : 'border-b border-slate-100'
-                          } ${
-                            item.kategori === '50%' ? 'bg-orange-50/25' : item.kategori === '0%' || item.kategori === 'WAJIB' ? 'bg-slate-50/40 text-slate-400' : ''
-                          }`}
-                        >
-                          <td className="px-6 py-5">
-                            {item.anakSplit ? (
-                              <div className="flex items-center gap-2.5 pl-4">
-                                <span className="text-orange-400 font-bold text-[16px] leading-none">↳</span>
-                                <div>
-                                  <div className="font-bold text-slate-700">{item.mataKuliah}</div>
-                                  {item.kodeMk && <div className="text-[12px] text-slate-400 font-semibold tracking-wide">{item.kodeMk}</div>}
-                                  <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded bg-orange-100/80 text-orange-700 text-[11px] font-bold">
-                                    Sisa Split ({item.infoSplit})
-                                  </span>
-                                </div>
-                              </div>
-                            ) : (
-                              <div>
-                                <div className="font-bold text-slate-900">{item.mataKuliah}</div>
-                                {item.kodeMk && <div className="text-[12px] text-slate-400 font-semibold tracking-wide">{item.kodeMk}</div>}
-                                {item.indukSplit && (
-                                  <span className="inline-flex items-center gap-1 mt-1 px-2 py-0.5 rounded bg-blue-50 border border-blue-200 text-[#1687F5] text-[11px] font-bold">
-                                    <i className="fa-solid fa-code-branch text-[10px]"></i>
-                                    Split Kuota ({item.infoSplit})
-                                  </span>
-                                )}
-                                {item.catatan && <div className="text-[11px] text-amber-600 mt-1 max-w-[280px] font-medium">{item.catatan}</div>}
-                              </div>
-                            )}
-                          </td>
-                          <td className="px-6 py-5 text-center">
-                            <span
-                              className={`inline-block px-3 py-1 border rounded-md font-bold text-[12px] ${
-                                (item.kelas || '').includes('MSU')
-                                  ? 'border-red-200 text-red-600 bg-red-50'
-                                  : (item.kelas || '').includes('CIT')
-                                  ? 'border-blue-200 text-blue-700 bg-blue-50'
-                                  : 'border-slate-300 text-slate-700 bg-slate-100'
-                              }`}
-                            >
-                              {item.kelas}
-                            </span>
-                          </td>
-                          <td className="px-6 py-5 text-center text-slate-600 font-medium">{item.tipeKelas || '-'}</td>
-                          <td className="px-6 py-5 text-center font-bold text-slate-800">{item.jumlahDosen ?? '-'}</td>
-                          <td className="px-6 py-5 text-center">
-                            <span className={`px-3 py-1.5 border rounded-md font-bold text-[11px] md:text-[12px] whitespace-nowrap ${GAYA_KATEGORI[item.kategori]}`}>
-                              {LABEL_KATEGORI[item.kategori]}
-                            </span>
-                          </td>
-                          <td className={`px-6 py-5 text-center font-bold ${item.kategori === '50%' ? 'text-orange-600' : item.kategori === '100%' ? 'text-[#1687F5]' : ''}`}>
-                            {angka(item.sksBagian)} SKS
-                          </td>
-                          <td className="px-6 py-5 text-center text-slate-500">{item.tatapMuka != null ? `${item.tatapMuka} Minggu` : '-'}</td>
-                          <td className="px-6 py-5 text-right">
-                            {item.kategori === '50%' ? (
-                              <div>
-                                <div className="text-slate-400 line-through text-[12px]">{rupiah(item.tarif)}</div>
-                                <div className="text-orange-600 font-bold">{rupiah(item.tarifEfektif)}</div>
-                              </div>
-                            ) : item.kategori === '0%' ? (
-                              <div>
-                                <div className="text-slate-400 line-through text-[12px]">{rupiah(item.tarif)}</div>
-                                <div className="text-slate-400 font-bold">Rp 0</div>
-                              </div>
-                            ) : item.kategori === '100%' || item.kategori === 'TUNDA' ? (
-                              <span className="text-slate-500">{rupiah(item.tarif)}</span>
-                            ) : (
-                              <span className="text-slate-400">-</span>
-                            )}
-                          </td>
-                          <td className="px-6 py-5 text-right font-bold text-black">
-                            {item.subtotal === null ? <span className="text-slate-400 font-normal">-</span> : item.subtotal > 0 ? rupiah(item.subtotal) : <span className="text-slate-400 font-normal">Rp 0</span>}
-                          </td>
-                        </tr>
-                      ))}
-
-                      <tr className="bg-slate-100/50 border-t-2 border-slate-300">
-                        <td colSpan="5" className="px-6 py-5 text-right font-extrabold text-slate-800 text-[15px]">TOTAL KESELURUHAN</td>
-                        <td className="px-6 py-5 text-center font-extrabold text-[#1687F5] text-[15px]">{angka(ring.sksBebanLebih)} SKS</td>
-                        <td colSpan="2"></td>
-                        <td className="px-6 py-5 text-right font-extrabold text-black text-[15px]">{tetap ? rupiah(ring.bruto) : '-'}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-
-                {/* Kotak Ringkasan Pembayaran */}
-                <div className="w-full md:w-[480px] self-end bg-white border-2 border-slate-100 rounded-2xl p-8 shadow-sm">
-                  <h3 className="text-[18px] font-extrabold text-black mb-6 border-b border-slate-100 pb-4">Ringkasan Pembayaran</h3>
-
-                  <div className="flex justify-between items-center mb-4">
-                    <span className="text-[15px] text-slate-600 font-medium">Beban Mengajar Wajib</span>
-                    <span className="text-[15px] text-slate-400 font-bold">
-                      {detail.sksWajib != null ? `${detail.sksWajib} SKS` : '-'} (Tidak dihitung)
-                    </span>
-                  </div>
-                  <div className="flex justify-between items-center mb-4">
-                    <span className="text-[15px] text-slate-600 font-medium">SKS Selesai / Beban Lebih</span>
-                    <span className="text-[15px] text-slate-700 font-bold">
-                      {angka(ring.sksSelesai)} / {angka(ring.sksBebanLebih)} SKS
-                    </span>
-                  </div>
-
-                  <div className="flex justify-between items-center mb-6">
-                    <span className="text-[15px] text-slate-600 font-medium">Honor Bruto</span>
-                    <span className="text-[15px] text-black font-bold">{tetap ? rupiah(ring.bruto) : '-'}</span>
-                  </div>
-                  <div className="flex justify-between items-center mb-8">
-                    <span className="text-[15px] text-slate-600 font-medium">Potongan PPh ({detail.pphPersen}%)</span>
-                    <span className="text-[15px] text-red-500 font-bold">{tetap ? `-${rupiah(ring.pph)}` : '-'}</span>
-                  </div>
-
-                  <div className="border-t-2 border-dashed border-slate-200 my-6"></div>
-
-                  <div className="flex justify-between items-center bg-blue-50 p-4 rounded-xl">
-                    <span className="text-[18px] text-[#1687F5] font-extrabold">Honor Netto</span>
-                    <span className="text-[18px] text-[#1687F5] font-extrabold">{tetap ? rupiah(ring.netto) : '-'}</span>
-                  </div>
-
-                  {ring.honorTertunda && (
-                    <p className="text-[12px] text-amber-600 font-medium mt-4">
-                      Sebagian kelas honornya ditunda (lihat catatan pada kelas), sehingga bruto belum lengkap.
-                    </p>
-                  )}
-                </div>
+                <RekapHonorMingguan dataAwal={detail} />
 
                 <AksiVerifikasi
                   status={detail.verifikasi.status}
@@ -507,11 +379,11 @@ export default function DataVerifikasi() {
                   peringatan={
                     !tetap
                       ? 'Dosen ini bukan dosen tetap: honor tidak dihitung dari kelebihan SKS. Pastikan data sudah benar sebelum menyetujui.'
-                      : ring.perluCek > 0 || ring.honorTertunda
-                      ? 'Ada kelas yang belum bisa dihitung honornya (perlu cek manual atau honor ditunda). Periksa catatan pada kelas sebelum menyetujui.'
+                      : detail.total.adaTarifKosong
+                      ? 'Ada kelas yang tarifnya belum ketemu sehingga honornya belum terhitung. Periksa catatan pada detail minggu sebelum menyetujui.'
                       : null
                   }
-                  ringkasan={tetap ? `Honor bruto yang akan diverifikasi: ${rupiah(ring.bruto)}` : null}
+                  ringkasan={tetap ? `Honor bruto yang akan diverifikasi: ${rupiah(detail.total.bruto)}` : null}
                   onSetujui={() => putuskan('terverifikasi')}
                   onTolak={(alasan) => putuskan('ditolak', alasan)}
                 />
@@ -519,8 +391,7 @@ export default function DataVerifikasi() {
 
               <p className="mt-8 text-[13px] text-slate-500 flex items-center gap-2 font-medium">
                 <i className="fa-solid fa-circle-info"></i>
-                SKS di atas SKS wajib sampai maksimal dibayar 100%, lalu 4 SKS berikutnya 50%; kelas yang menabrak batas dipecah otomatis.
-                {detail.kalikanTatapMuka ? ' Subtotal = SKS × tarif × tatap muka realisasi (minggu).' : ' Subtotal = SKS × tarif (tanpa pengali tatap muka).'}
+                Data dari Academia: status kelas (wajib / 100% / 50%) mengikuti distribusi SKS, honor per minggu = tarif × (SKS 100% + 0,5 × SKS 50%) untuk kelas yang punya sesi di minggu itu.
               </p>
             </>
           )}
@@ -543,7 +414,7 @@ export default function DataVerifikasi() {
             <i className="fa-solid fa-filter text-slate-400 mr-3 text-[15px]"></i>
             <select
               value={selectedSemester}
-              onChange={(e) => setSelectedSemester(e.target.value)}
+              onChange={(e) => { setSelectedSemester(e.target.value); setHalaman(1); }}
               className="bg-transparent border-none text-[15px] font-bold text-slate-700 focus:outline-none cursor-pointer"
             >
               {semester.map((s) => (
@@ -569,11 +440,23 @@ export default function DataVerifikasi() {
                 type="text"
                 placeholder="Cari nama dosen / NIP..."
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => { setSearchQuery(e.target.value); setHalaman(1); }}
                 className="w-full pl-10 pr-4 py-2 bg-white border border-slate-300 rounded-full text-[14px] font-medium text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-[#1687F5] focus:ring-2 focus:ring-blue-50 transition-all shadow-sm"
               />
             </div>
-            <div className="text-[13px] font-bold text-slate-400">Menampilkan {dosenList.length} data</div>
+            <div className="flex items-center gap-4">
+              <select
+                value={filterHomebase}
+                onChange={(e) => { setFilterHomebase(e.target.value); setHalaman(1); }}
+                className="bg-white border border-slate-300 rounded-full px-4 py-2 text-[14px] font-medium text-slate-700 focus:outline-none focus:border-[#1687F5] cursor-pointer"
+              >
+                <option value="">Semua Home Base</option>
+                {HOMEBASE_OPSI.map((h) => (
+                  <option key={h} value={h}>{h}</option>
+                ))}
+              </select>
+              <div className="text-[13px] font-bold text-slate-400 whitespace-nowrap">{daftarTampil.length} data</div>
+            </div>
           </div>
 
           <div className="overflow-x-auto">
@@ -584,6 +467,7 @@ export default function DataVerifikasi() {
                   <th className="px-8 py-5 text-[15px] font-bold text-black">NAMA DOSEN</th>
                   <th className="px-8 py-5 text-[15px] font-bold text-black text-center">STATUS DOSEN</th>
                   <th className="px-8 py-5 text-[15px] font-bold text-black">NIP</th>
+                  <th className="px-8 py-5 text-[15px] font-bold text-black">HOME BASE</th>
                   <th className="px-8 py-5 text-[15px] font-bold text-black text-center">SKS WAJIB</th>
                   <th className="px-8 py-5 text-[15px] font-bold text-black text-center">KELEBIHAN SKS</th>
                   <th className="px-8 py-5 text-[15px] font-bold text-black text-center">STATUS</th>
@@ -591,16 +475,16 @@ export default function DataVerifikasi() {
                 </tr>
               </thead>
               <tbody className="text-[16px] text-slate-700 font-medium divide-y divide-slate-100">
-                {dosenList.length === 0 ? (
+                {daftarHalaman.length === 0 ? (
                   <tr>
-                    <td colSpan="8" className="px-8 py-10 text-center text-slate-400 font-bold">
+                    <td colSpan="9" className="px-8 py-10 text-center text-slate-400 font-bold">
                       {loading ? 'Memuat data...' : `Belum ada data untuk ${labelSemester}. Jalankan Sinkronisasi di dashboard.`}
                     </td>
                   </tr>
                 ) : (
-                  dosenList.map((item, index) => (
+                  daftarHalaman.map((item, index) => (
                     <tr key={item.idSdm} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-8 py-5">{index + 1}</td>
+                      <td className="px-8 py-5">{mulaiIdx + index + 1}</td>
                       <td className="px-8 py-5">
                         <div className="text-black font-bold">{item.nama}</div>
                         {item.jenis !== 'tetap' && (
@@ -615,8 +499,9 @@ export default function DataVerifikasi() {
                         </span>
                       </td>
                       <td className="px-8 py-5 text-slate-600">{item.nip || '-'}</td>
+                      <td className="px-8 py-5 text-slate-600 max-w-[260px]">{item.homebase || '-'}</td>
                       <td className="px-8 py-5 text-center font-bold">{item.sksWajib != null ? `${item.sksWajib} SKS` : '-'}</td>
-                      <td className="px-8 py-5 text-center font-bold">{angka(item.sksBebanLebih)} SKS</td>
+                      <td className="px-8 py-5 text-center font-bold">{angka(item.sksKelebihan)} SKS</td>
                       <td className="px-8 py-5 text-center">
                         <BadgeVerifikasi label={item.statusVerifikasi} besar />
                       </td>
@@ -638,6 +523,26 @@ export default function DataVerifikasi() {
               </tbody>
             </table>
           </div>
+
+          {daftarTampil.length > 0 && (
+            <div className="flex flex-col md:flex-row items-center justify-between gap-3 px-8 py-4 border-t border-slate-200 text-[13px] text-slate-600 font-medium">
+              <span>
+                Menampilkan {mulaiIdx + 1}–{Math.min(mulaiIdx + PER_HALAMAN, daftarTampil.length)} dari {daftarTampil.length} dosen
+              </span>
+              <div className="flex items-center gap-1">
+                <button type="button" disabled={halamanAktif === 1} onClick={() => setHalaman(halamanAktif - 1)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 disabled:opacity-40 hover:bg-slate-50">Sebelumnya</button>
+                {nomorHalaman[0] > 1 && <span className="px-1">…</span>}
+                {nomorHalaman.map((n) => (
+                  <button key={n} type="button" onClick={() => setHalaman(n)}
+                    className={`min-w-[34px] px-2 py-1.5 rounded-lg border ${n === halamanAktif ? 'bg-[#1687F5] border-[#1687F5] text-white font-bold' : 'border-slate-300 hover:bg-slate-50'}`}>{n}</button>
+                ))}
+                {nomorHalaman[nomorHalaman.length - 1] < totalHalaman && <span className="px-1">…</span>}
+                <button type="button" disabled={halamanAktif === totalHalaman} onClick={() => setHalaman(halamanAktif + 1)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 disabled:opacity-40 hover:bg-slate-50">Berikutnya</button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

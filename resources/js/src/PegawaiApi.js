@@ -56,5 +56,12 @@ export const pegawaiApi = {
   tambah: (payload) => request('/pegawai', { method: 'POST', body: JSON.stringify(payload) }),
   ubah: (nip, payload) =>
     request(`/pegawai/${encodeURIComponent(nip)}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  // tarik pegawai dari Academia: satu halaman daftar, lalu satu pegawai per permintaan
+  academiaHalaman: async (page) => {
+    const b = await request(`/pegawai/academia/halaman?page=${page}`);
+    return { data: b.data || [], halamanMaks: b.halamanMaks || 14 };
+  },
+  academiaProses: async (idSdm, hanyaDosen = false) =>
+    (await request('/pegawai/academia/proses', { method: 'POST', body: JSON.stringify({ idSdm, hanyaDosen }) })).data,
   hapus: (nip) => request(`/pegawai/${encodeURIComponent(nip)}`, { method: 'DELETE' }),
 };

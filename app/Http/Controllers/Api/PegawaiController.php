@@ -34,8 +34,14 @@ class PegawaiController extends Controller
             ->select(
                 'p.nip', 'p.id_sdm', 'p.nama_pegawai', 'p.nidn', 'p.nuptk', 'p.nama_status_pegawai', 'p.jenis_sdm',
                 'a.status_akun', 'a.terakhir_login',
-                'dt.nip as tetap_nip', 'dt.golongan', 'dt.jabatan_fungsional', 'dt.program_studi',
-                'dt.kelompok_dosen', 'dt.tugas_tambahan', 'dt.tugas_mulai', 'dt.tugas_selesai',
+                'dt.nip as tetap_nip',
+                // data dosen_tetap diutamakan; bila kosong (mis. tendik) pakai data hasil tarikan Academia di tabel pegawai
+                DB::raw($this->kolomAcademia() ? 'COALESCE(dt.golongan, p.golongan) as golongan' : 'dt.golongan'),
+                DB::raw($this->kolomAcademia() ? 'COALESCE(dt.jabatan_fungsional, p.jabatan_fungsional) as jabatan_fungsional' : 'dt.jabatan_fungsional'),
+                DB::raw($this->kolomAcademia() ? 'COALESCE(dt.program_studi, p.program_studi) as program_studi' : 'dt.program_studi'),
+                'dt.kelompok_dosen',
+                DB::raw($this->kolomAcademia() ? 'COALESCE(dt.tugas_tambahan, p.jabatan_struktural) as tugas_tambahan' : 'dt.tugas_tambahan'),
+                'dt.tugas_mulai', 'dt.tugas_selesai',
                 'dp.nip as partime_nip'
             )
             ->orderBy('p.nama_pegawai');
@@ -58,6 +64,11 @@ class PegawaiController extends Controller
             ->groupBy('nip');
 
         return response()->json(['data' => $rows->map(fn ($r) => $this->baris($r, $roles->get($r->nip)))->values()]);
+    }
+
+    private function kolomAcademia(): bool
+    {
+        return \Illuminate\Support\Facades\Schema::hasColumn('pegawai', 'program_studi');
     }
 
     /** GET /api/roles */
@@ -109,7 +120,7 @@ class PegawaiController extends Controller
             ]);
             DB::table('akun')->insert([
                 'nip' => $d['nip'],
-                'password' => Hash::make($d['password']),
+                'password' => filled($d['password'] ?? null) ? Hash::make($d['password']) : null,
                 'status_akun' => $d['status'],
                 'created_at' => $now,
                 'updated_at' => $now,
@@ -131,10 +142,6 @@ class PegawaiController extends Controller
         $d = $request->validate($this->aturan($nip));
 
         $akunAda = DB::table('akun')->where('nip', $nip)->exists();
-        if (!$akunAda && blank($d['password'] ?? null)) {
-            return response()->json(['message' => 'Pegawai ini belum punya akun. Isi password untuk membuatnya.',
-                'errors' => ['password' => ['Password wajib diisi.']]], 422);
-        }
 
         DB::transaction(function () use ($d, $nip, $akunAda) {
             $now = now();
@@ -156,7 +163,7 @@ class PegawaiController extends Controller
                 DB::table('akun')->where('nip', $nip)->update($akun);
             } else {
                 DB::table('akun')->insert([
-                    'nip' => $nip, 'password' => Hash::make($d['password']), 'status_akun' => $d['status'],
+                    'nip' => $nip, 'password' => filled($d['password'] ?? null) ? Hash::make($d['password']) : null, 'status_akun' => $d['status'],
                     'created_at' => $now, 'updated_at' => $now,
                 ]);
             }
@@ -208,7 +215,7 @@ class PegawaiController extends Controller
             'tugas_selesai' => 'nullable|date',
             'kelompok' => ['nullable', Rule::in(self::KELOMPOK)],
 
-            'password' => $nip ? 'nullable|string|min:8|max:100' : 'required|string|min:8|max:100',
+            'password' => 'nullable|string|min:8|max:100', // kosong = akun tanpa password (login lewat SSO)
             'status' => ['required', Rule::in(self::STATUS)],
             'roles' => 'nullable|array',
             'roles.*' => ['string', Rule::exists('roles', 'nama_role')],

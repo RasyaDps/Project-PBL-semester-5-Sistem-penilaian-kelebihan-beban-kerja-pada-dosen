@@ -9,6 +9,8 @@ use App\Http\Controllers\Api\TarifNonPengajaranController;
 use App\Http\Controllers\Api\HonorNonPengajaranController;
 use App\Http\Controllers\Api\DistribusiSksController;
 use App\Http\Controllers\Api\VerifikasiHonorController;
+use App\Http\Controllers\Api\PegawaiAcademiaController;
+use App\Http\Controllers\Api\HonorMingguanController;
 
 Route::get('roles', [PegawaiController::class, 'roles']);
 Route::get('pegawai', [PegawaiController::class, 'index']);
@@ -56,4 +58,11 @@ Route::get('honor-non-pengajaran-saya', [HonorNonPengajaranController::class, 's
 
 Route::post('verifikasi-honor/{jenis}', [VerifikasiHonorController::class, 'simpan']);
 Route::post('sinkron/proses-academia', [SinkronController::class, 'prosesAcademia']);
+
+Route::get('pegawai/academia/halaman', [PegawaiAcademiaController::class, 'halaman']);
+Route::post('pegawai/academia/proses', [PegawaiAcademiaController::class, 'proses']);
+
+Route::get('honor-mingguan', [HonorMingguanController::class, 'index']);
+Route::get('honor-mingguan-saya', [HonorMingguanController::class, 'saya']);
+Route::get('honor-mingguan/{idSdm}', [HonorMingguanController::class, 'show']);
 });

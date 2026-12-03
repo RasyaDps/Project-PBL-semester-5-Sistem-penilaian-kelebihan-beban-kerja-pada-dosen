@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
-import { pegawaiApi } from '../../PegawaiApi';
+import { pegawaiApi } from '../../pegawaiApi';
+import TarikPegawaiAcademia from './TarikPegawaiAcademia';
 
 // =========================================
 // KOMPONEN DROPDOWN DENGAN FITUR SEARCH
@@ -188,7 +189,10 @@ export default function ManajemenRole() {
   const prodiOptions = [
     "Teknik Informatika",
     "Teknik Multimedia dan Jaringan",
-    "Teknik Komputer dan Jaringan"
+    "Teknik Komputer dan Jaringan",
+    "Teknik Multimedia Digital",
+    " Instrumentasi dan Kontrol Industri",
+    "Administrasi Bisnis"
   ];
 
   const jafungOptions = [
@@ -271,6 +275,9 @@ export default function ManajemenRole() {
   }, []);
 
   const [searchQuery, setSearchQuery] = useState('');
+  const [filterHomebase, setFilterHomebase] = useState('');
+  const [halaman, setHalaman] = useState(1);
+  const PER_HALAMAN = 10;
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editData, setEditData] = useState(null);
 
@@ -440,7 +447,20 @@ export default function ManajemenRole() {
       user.nama.toLowerCase().includes(searchQuery.toLowerCase()) ||
       user.nip.includes(searchQuery) ||
       (user.nidn && user.nidn.includes(searchQuery))
+  ).filter(
+    (user) => !filterHomebase || (user.prodi || '').toLowerCase().includes(filterHomebase.toLowerCase())
   );
+
+  // Pagination
+  const totalHalaman = Math.max(1, Math.ceil(filteredUsers.length / PER_HALAMAN));
+  const halamanAktif = Math.min(halaman, totalHalaman);
+  const mulaiIdx = (halamanAktif - 1) * PER_HALAMAN;
+  const usersHalaman = filteredUsers.slice(mulaiIdx, mulaiIdx + PER_HALAMAN);
+  const nomorHalaman = (() => {
+    const a = Math.max(1, Math.min(halamanAktif - 2, totalHalaman - 4));
+    const b = Math.min(totalHalaman, a + 4);
+    return Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  })();
 
   // Render Badge Role
   const renderRoleBadge = (role, index) => {
@@ -494,6 +514,8 @@ export default function ManajemenRole() {
               Tambahkan, ubah, atau nonaktifkan hak akses (role) pengguna sistem.
             </p>
           </div>
+          <div className="flex items-center gap-3">
+          <TarikPegawaiAcademia onSelesai={muatData} />
           <button
             onClick={handleOpenAdd}
             className="bg-[#1687F5] hover:bg-blue-600 text-white px-5 py-2.5 rounded-lg font-bold text-[14px] flex items-center gap-2 shadow-sm transition-all active:scale-95"
@@ -501,6 +523,7 @@ export default function ManajemenRole() {
             <i className="fa-solid fa-user-plus"></i>
             Tambah Akun
           </button>
+          </div>
         </div>
 
         {pesanError && (
@@ -521,6 +544,16 @@ export default function ManajemenRole() {
               <span className="text-slate-400 font-medium text-[14px]">{filteredUsers.length} akun</span>
             </div>
 
+            <div className="flex items-end gap-3">
+            <div className="w-[260px]">
+              <SearchableDropdown
+                label="Home Base"
+                placeholder="Semua Home Base"
+                options={prodiOptions}
+                value={filterHomebase}
+                onChange={(val) => { setFilterHomebase(val); setHalaman(1); }}
+              />
+            </div>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
                 <i className="fa-solid fa-magnifying-glass text-slate-400 text-[14px]"></i>
@@ -529,9 +562,10 @@ export default function ManajemenRole() {
                 type="text"
                 placeholder="Cari nama, NIP, atau NIDN"
                 value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
+                onChange={(e) => { setSearchQuery(e.target.value); setHalaman(1); }}
                 className="pl-10 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-[14px] w-[260px] focus:outline-none focus:border-[#1687F5] transition-colors font-medium placeholder:text-slate-400"
               />
+            </div>
             </div>
           </div>
 
@@ -557,9 +591,9 @@ export default function ManajemenRole() {
                     </td>
                   </tr>
                 ) : (
-                  filteredUsers.map((user, index) => (
+                  usersHalaman.map((user, index) => (
                     <tr key={user.id} className="border-b border-slate-100 hover:bg-slate-50 transition-colors">
-                      <td className="px-8 py-5 font-bold text-slate-900">{index + 1}</td>
+                      <td className="px-8 py-5 font-bold text-slate-900">{mulaiIdx + index + 1}</td>
                       <td className="px-8 py-5">
                         <div className="font-bold text-black mb-1">{user.nama}</div>
                         <div className="text-[12px] text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -639,6 +673,26 @@ export default function ManajemenRole() {
               </tbody>
             </table>
           </div>
+
+          {filteredUsers.length > 0 && (
+            <div className="flex items-center justify-between px-8 py-4 border-t border-slate-200 text-[13px] text-slate-600 font-medium">
+              <span>
+                Menampilkan {mulaiIdx + 1}–{Math.min(mulaiIdx + PER_HALAMAN, filteredUsers.length)} dari {filteredUsers.length} akun
+              </span>
+              <div className="flex items-center gap-1">
+                <button type="button" disabled={halamanAktif === 1} onClick={() => setHalaman(halamanAktif - 1)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 disabled:opacity-40 hover:bg-slate-50">Sebelumnya</button>
+                {nomorHalaman[0] > 1 && <span className="px-1">…</span>}
+                {nomorHalaman.map((n) => (
+                  <button key={n} type="button" onClick={() => setHalaman(n)}
+                    className={`min-w-[34px] px-2 py-1.5 rounded-lg border ${n === halamanAktif ? 'bg-[#1687F5] border-[#1687F5] text-white font-bold' : 'border-slate-300 hover:bg-slate-50'}`}>{n}</button>
+                ))}
+                {nomorHalaman[nomorHalaman.length - 1] < totalHalaman && <span className="px-1">…</span>}
+                <button type="button" disabled={halamanAktif === totalHalaman} onClick={() => setHalaman(halamanAktif + 1)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 disabled:opacity-40 hover:bg-slate-50">Berikutnya</button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -815,9 +869,8 @@ export default function ManajemenRole() {
                     type="password"
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    required={!editData}
                     minLength={8}
-                    placeholder={editData ? "Kosongkan jika tidak diubah" : "Masukan Password (min. 8 karakter)"}
+                    placeholder={editData ? "Kosongkan jika tidak diubah" : "Kosongkan = tanpa password (login SSO)"}
                     className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-[14px] text-slate-800 focus:outline-none focus:border-[#1687F5] transition-all placeholder:text-slate-400 font-medium"
                   />
                 </div>

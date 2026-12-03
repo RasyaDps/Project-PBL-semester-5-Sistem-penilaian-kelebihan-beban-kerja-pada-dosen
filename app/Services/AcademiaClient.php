@@ -13,10 +13,10 @@ use RuntimeException;
  */
 class AcademiaClient
 {
-    private function http(): PendingRequest
+    private function http(?string $token = null): PendingRequest
     {
         $base = rtrim((string) config('academia.base_url'), '/');
-        $token = (string) config('academia.token');
+        $token = $token ?? (string) config('academia.token');
         if ($base === '' || $token === '') {
             throw new RuntimeException('ACADEMIA_BASE_URL atau ACADEMIA_TOKEN belum diisi di file .env.');
         }
@@ -31,10 +31,11 @@ class AcademiaClient
     }
 
     /** GET satu halaman. 404 dianggap tidak ada data. */
-    public function get(string $path, array $query = []): array
+    public function get(string $path, array $query = [], ?string $prefix = null, ?string $token = null): array
     {
-        $path = rtrim((string) config('academia.path_prefix'), '/') . '/' . ltrim($path, '/');
-        $res = $this->http()->get($path, $query);
+        $prefix = $prefix ?? (string) config('academia.path_prefix');
+        $path = rtrim($prefix, '/') . '/' . ltrim($path, '/');
+        $res = $this->http($token)->get($path, $query);
 
         if ($res->status() === 404) {
             return [];
@@ -44,6 +45,14 @@ class AcademiaClient
         }
 
         return $res->json() ?? [];
+    }
+
+    /** GET endpoint modul personalia (/personalia/public/...). Token khusus bila ACADEMIA_PERSONALIA_TOKEN diisi. */
+    public function personalia(string $path, array $query = []): array
+    {
+        $token = (string) config('academia.personalia_token');
+
+        return $this->get($path, $query, (string) config('academia.personalia_prefix'), $token !== '' ? $token : null);
     }
 
     /** Semua baris sebuah endpoint berhalaman (limit 100 per halaman, maksimal 50 halaman). */

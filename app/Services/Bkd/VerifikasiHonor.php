@@ -27,9 +27,16 @@ class VerifikasiHonor
     /** Apakah ada data honor dosen ini pada semester itu (syarat bisa diverifikasi). */
     public static function adaData(string $jenis, string $idSdm, string $smt): bool
     {
-        $t = $jenis === self::NON_PENGAJARAN ? 'kegiatan_non_pengajaran' : 'kelas_bkd';
+        if ($jenis === self::PENGAJARAN) {
+            // pengajaran bersumber dari Academia (distribusi SKS); data SISTER lama (kelas_bkd) tetap dihitung bila ada
+            if (DB::table('distribusi_sks')->where('id_sdm', $idSdm)->where('id_tahun_akademik', $smt)->exists()) {
+                return true;
+            }
 
-        return DB::table($t)->where('id_sdm', $idSdm)->where('id_smt', $smt)->exists();
+            return DB::table('kelas_bkd')->where('id_sdm', $idSdm)->where('id_smt', $smt)->exists();
+        }
+
+        return DB::table('kegiatan_non_pengajaran')->where('id_sdm', $idSdm)->where('id_smt', $smt)->exists();
     }
 
     /** Honor bruto (rupiah bulat) yang sedang tersimpan untuk dosen dan semester itu. */
@@ -38,6 +45,12 @@ class VerifikasiHonor
         if ($jenis === self::NON_PENGAJARAN) {
             return (int) DB::table('kegiatan_non_pengajaran')->where('id_sdm', $idSdm)->where('id_smt', $smt)
                 ->where('status_honor', 'dibayar')->sum('honor');
+        }
+
+        // pengajaran: honor bruto dari rekap mingguan Academia; bila belum ada data Academia, pakai data SISTER lama
+        $rekap = \App\Services\HonorMingguanService::rekap($idSdm, $smt, (float) config('sister.honor.pph_persen', 12));
+        if ($rekap !== null && $rekap['adaSesi']) {
+            return (int) round((float) $rekap['total']['bruto']);
         }
 
         return (int) round((float) DB::table('kelas_bkd')->where('id_sdm', $idSdm)->where('id_smt', $smt)

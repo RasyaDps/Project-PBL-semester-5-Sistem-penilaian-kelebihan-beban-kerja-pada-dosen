@@ -7,6 +7,7 @@ use App\Services\Bkd\HonorKelasService;
 use App\Services\AcademiaClient;
 use App\Services\Bkd\NonPengajaranService;
 use App\Services\DistribusiSksService;
+use App\Services\HonorMingguanService;
 use App\Services\SisterClient;
 use App\Support\SemesterHelper;
 use Illuminate\Http\JsonResponse;
@@ -35,6 +36,12 @@ class SinkronController extends Controller
             ->leftJoin('dosen_tetap as dt', 'dt.nip', '=', 'p.nip')
             ->leftJoin('dosen_partime as dp', 'dp.nip', '=', 'p.nip')
             ->whereNotNull('p.id_sdm')->where('p.id_sdm', '!=', '')
+            // pegawai hasil tarikan Academia ikut tendik: hanya dosen (tetap/part-time/pendidik) yang disinkronkan
+            ->where(function ($q) {
+                $q->whereNotNull('dt.nip')->orWhereNotNull('dp.nip')
+                    ->orWhereIn(DB::raw('LOWER(p.jenis_sdm)'), ['dosen', 'pendidik'])
+                    ->orWhereNull('p.jenis_sdm');
+            })
             ->orderBy('p.nama_pegawai')
             ->get(['p.nip', 'p.id_sdm', 'p.nama_pegawai', 'dt.nip as tetap', 'dp.nip as partime', 'dt.kelompok_dosen']);
 
@@ -175,11 +182,26 @@ class SinkronController extends Controller
                 'nip' => $pegawai->nip, 'nama' => $pegawai->nama_pegawai]]);
         }
 
-        @set_time_limit(120);
+        @set_time_limit(180);
         $hasil = (new DistribusiSksService($academia))->proses($pegawai->id_sdm, $d['smt'], $pegawai->nip);
+        $pesan = $hasil['pesan'];
+        $sesi = 0;
+        // tahap lanjutan: kelas kuliah + jadwal pertemuan (dasar honor per minggu)
+        if ($hasil['status'] === 'ok') {
+            $m = (new HonorMingguanService($academia))->proses($pegawai->id_sdm, $d['smt'], $pegawai->nip);
+            $pesan = array_merge($pesan, $m['pesan']);
+            $sesi = $m['sesi'];
+            if ($m['status'] === 'gagal') {
+                $hasil['status'] = 'gagal';
+            }
+            // sudah terverifikasi tetapi honor berubah setelah tarik ulang: kembalikan ke "belum"
+            if ($m['status'] === 'ok' && ($catatanV = \App\Services\Bkd\VerifikasiHonor::periksaUlang('pengajaran', $pegawai->id_sdm, $d['smt']))) {
+                $pesan[] = $catatanV;
+            }
+        }
 
         return response()->json(['data' => [
-            'status' => $hasil['status'], 'pesan' => $hasil['pesan'], 'jumlah' => $hasil['jumlah'],
+            'status' => $hasil['status'], 'pesan' => $pesan, 'jumlah' => $hasil['jumlah'], 'sesi' => $sesi,
             'nip' => $pegawai->nip, 'nama' => $pegawai->nama_pegawai,
         ]]);
     }

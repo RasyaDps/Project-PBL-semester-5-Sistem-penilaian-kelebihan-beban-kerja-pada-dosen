@@ -141,7 +141,17 @@ class HonorKelasService
             return 'tetap';
         }
 
-        return DB::table('dosen_partime')->where('nip', $nip)->exists() ? 'partime' : 'tidak_dikenal';
+        if (DB::table('dosen_partime')->where('nip', $nip)->exists()) {
+            return 'partime';
+        }
+
+        // pegawai yang ada di data pegawai tetapi belum tercatat di dosen_tetap/dosen_partime dianggap dosen tetap
+        // (config sister.honor.anggap_tetap, bawaan true); dosen part-time harus ada di dosen_partime agar tidak ikut
+        if (config('sister.honor.anggap_tetap', true) && DB::table('pegawai')->where('nip', $nip)->exists()) {
+            return 'tetap';
+        }
+
+        return 'tidak_dikenal';
     }
 
     /**
