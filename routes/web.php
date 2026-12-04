@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\AuthController as ApiAuthController;
 use App\Http\Controllers\Api\DistribusiSksController;
 
 
+
 Route::prefix('api')->group(function () {
     // login biasa (NIP + password), sesi guard "akun"
     Route::post('auth/login', [ApiAuthController::class, 'login'])->middleware('throttle:10,1');
@@ -23,9 +24,9 @@ Route::prefix('api')->group(function () {
     });
 });
 
-Route::get('/sso/login', [SsoController::class, 'login']);
-Route::get('/sso/callback', [SsoController::class, 'callback']);
-Route::get('/sso/logout', [SsoController::class, 'logout']);
+
+Route::get('/auth/sso', [\App\Http\Controllers\SsoController::class, 'mulai']);
+Route::get('/auth/callback', [\App\Http\Controllers\SsoController::class, 'callback']);
 
 if (app()->environment('local')) {
     Route::get('/sso/debug', [SsoDebugController::class, 'login']);
@@ -43,4 +44,3 @@ Route::post('pegawai/cari-sister', [PegawaiController::class, 'cariSister']);
 Route::post('pegawai', [PegawaiController::class, 'store']);
 Route::put('pegawai/{nip}', [PegawaiController::class, 'update']);
 Route::delete('pegawai/{nip}', [PegawaiController::class, 'destroy']);
-

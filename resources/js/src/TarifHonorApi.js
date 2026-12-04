@@ -52,5 +52,6 @@ export const tarifHonorApi = {
   opsi: async () => (await request('/tarif-honor/opsi')).data,
   tambah: (payload) => request('/tarif-honor', { method: 'POST', body: JSON.stringify(payload) }),
   ubah: (id, payload) => request(`/tarif-honor/${id}`, { method: 'PUT', body: JSON.stringify(payload) }),
+  sinkronAcademia: () => request('/tarif-honor/sinkron-academia', { method: 'POST' }),
   hapus: (id) => request(`/tarif-honor/${id}`, { method: 'DELETE' }),
 };

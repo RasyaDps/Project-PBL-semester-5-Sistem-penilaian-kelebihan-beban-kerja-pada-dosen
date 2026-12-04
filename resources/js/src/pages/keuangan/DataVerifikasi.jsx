@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { honorApi } from '../../HonorApi';
 import RekapHonorMingguan from '../pimpinan/RekapHonorMingguan';
+import FilterJurusan, { cocokJurusan } from '../../FilterJurusan';
 
 // Panel aksi Keuangan: Tolak (wajib alasan) / Setujui, atau penanda terkunci bila sudah terverifikasi.
 function AksiVerifikasi({ status, catatan, peringatan, ringkasan, sibuk, galat, onSetujui, onTolak }) {
@@ -183,8 +184,6 @@ const LABEL_KATEGORI = {
   CEK: 'Perlu cek manual',
 };
 
-// Pilihan filter Home Base (prodi). Tambahkan prodi lain di sini; dicocokkan sebagian dengan nama homebase dari Academia.
-const HOMEBASE_OPSI = ['Teknik Informatika', 'Teknik Multimedia dan Jaringan', 'Teknik Komputer dan Jaringan'];
 const PER_HALAMAN = 10;
 
 export default function DataVerifikasi() {
@@ -267,7 +266,7 @@ export default function DataVerifikasi() {
   };
 
   const daftarTampil = dosenList.filter(
-    (d) => !filterHomebase || (d.homebase || '').toLowerCase().includes(filterHomebase.toLowerCase())
+    (d) => cocokJurusan(d.homebase, filterHomebase)
   );
   const totalHalaman = Math.max(1, Math.ceil(daftarTampil.length / PER_HALAMAN));
   const halamanAktif = Math.min(halaman, totalHalaman);
@@ -445,16 +444,7 @@ export default function DataVerifikasi() {
               />
             </div>
             <div className="flex items-center gap-4">
-              <select
-                value={filterHomebase}
-                onChange={(e) => { setFilterHomebase(e.target.value); setHalaman(1); }}
-                className="bg-white border border-slate-300 rounded-full px-4 py-2 text-[14px] font-medium text-slate-700 focus:outline-none focus:border-[#1687F5] cursor-pointer"
-              >
-                <option value="">Semua Home Base</option>
-                {HOMEBASE_OPSI.map((h) => (
-                  <option key={h} value={h}>{h}</option>
-                ))}
-              </select>
+              <FilterJurusan value={filterHomebase} onChange={(v) => { setFilterHomebase(v); setHalaman(1); }} />
               <div className="text-[13px] font-bold text-slate-400 whitespace-nowrap">{daftarTampil.length} data</div>
             </div>
           </div>
@@ -467,7 +457,7 @@ export default function DataVerifikasi() {
                   <th className="px-8 py-5 text-[15px] font-bold text-black">NAMA DOSEN</th>
                   <th className="px-8 py-5 text-[15px] font-bold text-black text-center">STATUS DOSEN</th>
                   <th className="px-8 py-5 text-[15px] font-bold text-black">NIP</th>
-                  <th className="px-8 py-5 text-[15px] font-bold text-black">HOME BASE</th>
+                  <th className="px-8 py-5 text-[15px] font-bold text-black">JURUSAN / PRODI</th>
                   <th className="px-8 py-5 text-[15px] font-bold text-black text-center">SKS WAJIB</th>
                   <th className="px-8 py-5 text-[15px] font-bold text-black text-center">KELEBIHAN SKS</th>
                   <th className="px-8 py-5 text-[15px] font-bold text-black text-center">STATUS</th>

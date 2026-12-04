@@ -53,14 +53,14 @@ export default function ProfilSaya() {
           </div>
 
           {/* Edit profil belum tersedia */}
-          <button 
+          {/* <button 
             disabled
             title="Edit profil belum tersedia"
             className="flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#38bdf8] text-white font-bold shadow-sm text-[14px] opacity-50 cursor-not-allowed"
           >
             <i className="fa-solid fa-user-gear text-[15px]"></i>
             <span>Edit Profil</span>
-          </button>
+          </button> */}
         </div>
 
         {pesanError && (

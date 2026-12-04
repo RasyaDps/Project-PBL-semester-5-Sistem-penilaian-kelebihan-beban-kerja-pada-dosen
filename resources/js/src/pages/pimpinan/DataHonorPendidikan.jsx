@@ -1,5 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { honorApi } from '../../HonorApi';
+import FilterJurusan, { cocokJurusan } from '../../FilterJurusan';
+
+const PER_HALAMAN = 10;
 
 const rp = (n) => `Rp ${Number(n || 0).toLocaleString('id-ID')}`;
 
@@ -31,7 +34,7 @@ export default function DataHonorPendidikanPimpinan() {
   const [semester, setSemester] = useState([]);
   const [filterPeriode, setFilterPeriode] = useState('');
   const [filterJurusan, setFilterJurusan] = useState('');
-  const [jurusanOpsi, setJurusanOpsi] = useState([]);
+  const [halaman, setHalaman] = useState(1);
 
   // Tab, pencarian, kategori
   const [activeTab, setActiveTab] = useState('Pendidikan');
@@ -85,18 +88,21 @@ export default function DataHonorPendidikanPimpinan() {
     setLoading(true);
     setPesanError('');
     honorApi
-      .nonPengajaranDaftar(filterPeriode, filterJurusan)
+      .nonPengajaranDaftar(filterPeriode)
       .then((r) => {
         if (batal) return;
         setDataHonor(Array.isArray(r.data) ? r.data : []);
-        setJurusanOpsi(Array.isArray(r.jurusan) ? r.jurusan : []);
       })
       .catch((e) => !batal && setPesanError(e.message))
       .finally(() => !batal && setLoading(false));
     return () => {
       batal = true;
     };
-  }, [filterPeriode, filterJurusan]);
+  }, [filterPeriode]);
+
+  useEffect(() => {
+    setHalaman(1);
+  }, [filterJurusan, filterPeriode, searchQuery, activeTab, activeCategory]);
 
   const bukaDetail = async (item) => {
     setLoadingDetail(true);
@@ -118,8 +124,19 @@ export default function DataHonorPendidikanPimpinan() {
     .filter((item) => {
       if (item.displayKegiatan.length === 0) return false;
       if (!item.nama.toLowerCase().includes(searchQuery.toLowerCase())) return false;
+      if (!cocokJurusan(item.jurusan, filterJurusan)) return false;
       return activeCategory === 'Semua' || item.displayKegiatan.includes(activeCategory);
     });
+
+  const totalHalaman = Math.max(1, Math.ceil(filteredData.length / PER_HALAMAN));
+  const halamanAktif = Math.min(halaman, totalHalaman);
+  const mulaiIdx = (halamanAktif - 1) * PER_HALAMAN;
+  const daftarHalaman = filteredData.slice(mulaiIdx, mulaiIdx + PER_HALAMAN);
+  const nomorHalaman = (() => {
+    const a = Math.max(1, Math.min(halamanAktif - 2, totalHalaman - 4));
+    const b = Math.min(totalHalaman, a + 4);
+    return Array.from({ length: b - a + 1 }, (_, i) => a + i);
+  })();
 
   const labelPeriode = semester.find((s) => s.kode === filterPeriode)?.label || filterPeriode;
 
@@ -259,23 +276,7 @@ export default function DataHonorPendidikanPimpinan() {
           <div className="flex flex-wrap items-center gap-4">
             <div className="flex flex-col gap-1.5">
               <label className="text-[13px] font-bold text-slate-700">Jurusan</label>
-              <div className="relative">
-                <select
-                  value={filterJurusan}
-                  onChange={(e) => setFilterJurusan(e.target.value)}
-                  className="bg-white border border-slate-300 rounded-xl pl-4 pr-10 py-2.5 text-[14px] font-bold text-slate-800 focus:outline-none focus:border-[#1687F5] transition-all appearance-none cursor-pointer shadow-sm min-w-[200px]"
-                >
-                  <option value="">Semua Jurusan</option>
-                  {jurusanOpsi.map((j) => (
-                    <option key={j} value={j}>
-                      {j}
-                    </option>
-                  ))}
-                </select>
-                <div className="absolute inset-y-0 right-0 pr-4 flex items-center pointer-events-none text-slate-500">
-                  <i className="fa-solid fa-chevron-down text-[12px]"></i>
-                </div>
-              </div>
+              <FilterJurusan value={filterJurusan} onChange={setFilterJurusan} />
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -377,12 +378,13 @@ export default function DataHonorPendidikanPimpinan() {
                     </td>
                   </tr>
                 ) : (
-                  filteredData.map((item, index) => (
+                  daftarHalaman.map((item, index) => (
                     <tr key={item.idSdm} className="hover:bg-slate-50/80 transition-colors">
-                      <td className="px-6 py-5 font-bold text-slate-400">{index + 1}</td>
+                      <td className="px-6 py-5 font-bold text-slate-400">{mulaiIdx + index + 1}</td>
 
                       <td className="px-6 py-5">
                         <div className="font-bold text-slate-900 mb-0.5">{item.nama}</div>
+                        <div className="text-[12px] text-[#1687F5] font-bold mb-0.5">{item.jurusan || 'Jurusan/Prodi belum terisi'}</div>
                         <div className="text-[13px] text-slate-500 flex items-center gap-1.5">
                           <span>{item.jabatan || '-'}</span>
                           <span className="w-1 h-1 rounded-full bg-slate-300"></span>
@@ -433,6 +435,26 @@ export default function DataHonorPendidikanPimpinan() {
               </tbody>
             </table>
           </div>
+
+          {filteredData.length > 0 && (
+            <div className="flex flex-col md:flex-row items-center justify-between gap-3 px-8 py-4 border-t border-slate-200 text-[13px] text-slate-600 font-medium">
+              <span>
+                Menampilkan {mulaiIdx + 1}–{Math.min(mulaiIdx + PER_HALAMAN, filteredData.length)} dari {filteredData.length} dosen
+              </span>
+              <div className="flex items-center gap-1">
+                <button type="button" disabled={halamanAktif === 1} onClick={() => setHalaman(halamanAktif - 1)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 disabled:opacity-40 hover:bg-slate-50">Sebelumnya</button>
+                {nomorHalaman[0] > 1 && <span className="px-1">…</span>}
+                {nomorHalaman.map((n) => (
+                  <button key={n} type="button" onClick={() => setHalaman(n)}
+                    className={`min-w-[34px] px-2 py-1.5 rounded-lg border ${n === halamanAktif ? 'bg-[#1687F5] border-[#1687F5] text-white font-bold' : 'border-slate-300 hover:bg-slate-50'}`}>{n}</button>
+                ))}
+                {nomorHalaman[nomorHalaman.length - 1] < totalHalaman && <span className="px-1">…</span>}
+                <button type="button" disabled={halamanAktif === totalHalaman} onClick={() => setHalaman(halamanAktif + 1)}
+                  className="px-3 py-1.5 rounded-lg border border-slate-300 disabled:opacity-40 hover:bg-slate-50">Berikutnya</button>
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>

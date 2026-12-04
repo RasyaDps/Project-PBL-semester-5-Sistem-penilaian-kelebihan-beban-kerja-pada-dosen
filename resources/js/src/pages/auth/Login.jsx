@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { authApi } from '../../AuthApi';
 import { simpanSesi, perbaruiUser, sudahLogin, tujuanSetelahLogin } from '../../Auth';
 
@@ -13,19 +13,34 @@ export default function Login() {
   const [loading, setLoading] = useState(false);
   const [pesanError, setPesanError] = useState('');
 
-  // Sudah punya sesi: pastikan masih berlaku di server, lalu langsung diteruskan
+  // Kembali dari SSO (/login?sso=ok atau ?sso_error=...)
   useEffect(() => {
-    if (!sudahLogin()) return undefined;
+    const q = new URLSearchParams(window.location.search);
+    const galatSso = q.get('sso_error');
+    if (galatSso) {
+      setPesanError(galatSso);
+      window.history.replaceState({}, '', window.location.pathname);
+    }
+  }, []);
+
+  // Sudah punya sesi (atau baru kembali dari SSO): pastikan sesi berlaku di server, lalu langsung diteruskan
+  useEffect(() => {
+    const dariSso = new URLSearchParams(window.location.search).get('sso') === 'ok';
+    if (!sudahLogin() && !dariSso) return undefined;
     let batal = false;
     authApi
       .me()
       .then((user) => {
         if (batal) return;
-        perbaruiUser(user);
+        if (dariSso) simpanSesi({ user });
+        else perbaruiUser(user);
         const tujuan = tujuanSetelahLogin(user);
         if (tujuan) navigate(tujuan, { replace: true });
+        else setPesanError('Role akun ini belum memiliki halaman. Hubungi administrator.');
       })
-      .catch(() => {});
+      .catch(() => {
+        if (dariSso) setPesanError('Login SSO berhasil tetapi sesi tidak terbentuk. Pastikan halaman dibuka dari http://localhost:3000.');
+      });
     return () => {
       batal = true;
     };
@@ -134,13 +149,16 @@ export default function Login() {
               {loading ? 'Memproses...' : 'Masuk'}
             </button>
 
-            {/* Tautan ke halaman login SSO (halaman terpisah) */}
-            <p className="text-center text-[14px] font-medium text-slate-500">
-              Punya akun SSO?{' '}
-              <Link to="/login-sso" className="font-bold text-[#2b88d8] hover:text-[#1a6ebd] transition-colors">
-                Masuk dengan SSO
-              </Link>
-            </p>
+            {/* Login SSO PNJ: dimulai dari sini, kembali ke halaman ini setelah berhasil */}
+            <div className="flex items-center gap-3 text-slate-400 text-[13px] font-medium">
+              <span className="flex-1 h-px bg-slate-200"></span>atau<span className="flex-1 h-px bg-slate-200"></span>
+            </div>
+            <a
+              href="/auth/sso"
+              className="text-center border-2 border-[#2b88d8] text-[#2b88d8] hover:bg-[#2b88d8] hover:text-white py-3.5 rounded-xl font-bold text-[16px] transition-all"
+            >
+              Masuk dengan SSO PNJ
+            </a>
           </form>
         </div>
 

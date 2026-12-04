@@ -4,11 +4,13 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Services\Bkd\PenentuStatusKelas;
+use App\Services\TarifAcademiaService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
+use RuntimeException;
 
 /**
  * Master tarif honor pengajaran per SKS (tabel tarif_honor).
@@ -42,6 +44,22 @@ class TarifHonorController extends Controller
         return response()->json(['data' => $query->get()->map(fn ($r) => $this->baris($r))->values()]);
     }
 
+    /** POST /api/tarif-honor/sinkron-academia : tarik semua tarif dari Academia, gantikan isi tabel (termasuk data seeder). */
+    public function sinkronAcademia(TarifAcademiaService $service): JsonResponse
+    {
+        @set_time_limit(300);
+        try {
+            $h = $service->sinkron();
+        } catch (RuntimeException $e) {
+            return response()->json(['message' => $e->getMessage()], 502);
+        }
+
+        $pesan = "Tarif ditarik dari Academia: {$h['tersimpan']} tersimpan, {$h['dihapus']} data lama dihapus"
+            . ($h['dilewati'] ? ", {$h['dilewati']} baris dilewati (data tidak lengkap)" : '') . '.';
+
+        return response()->json(['message' => $pesan] + $h);
+    }
+
     /** GET /api/tarif-honor/opsi : isian saran untuk form */
     public function opsi(): JsonResponse
     {
@@ -69,18 +87,26 @@ class TarifHonorController extends Controller
         return response()->json(['message' => 'Tarif berhasil ditambahkan.', 'data' => $this->satu($id)], 201);
     }
 
-    /** PUT /api/tarif-honor/{id} */
+    /**
+     * PUT /api/tarif-honor/{id}
+     * Edit hanya mengubah tarifnya (honor) dan masa berlakunya. Jenis, PT kerjasama, jenis kelas, dan jabatan
+     * tidak bisa diubah; untuk itu hapus lalu tambah tarif baru. Field lain di request diabaikan.
+     */
     public function update(Request $request, int $id): JsonResponse
     {
         if (!DB::table('tarif_honor')->where('id', $id)->exists()) {
             return response()->json(['message' => 'Tarif tidak ditemukan.'], 404);
         }
-        $d = $this->validasi($request);
-        if ($bentrok = $this->bentrok($d, $id)) {
-            return $bentrok;
-        }
+        $d = $request->validate([
+            'honor' => 'required|integer|min:0',
+            'tanggal_expired' => 'nullable|date',
+        ]);
 
-        DB::table('tarif_honor')->where('id', $id)->update($d + ['updated_at' => now()]);
+        DB::table('tarif_honor')->where('id', $id)->update([
+            'honor' => $d['honor'],
+            'tanggal_expired' => $d['tanggal_expired'] ?? null,
+            'updated_at' => now(),
+        ]);
 
         return response()->json(['message' => 'Tarif berhasil diperbarui.', 'data' => $this->satu($id)]);
     }
@@ -95,6 +121,7 @@ class TarifHonorController extends Controller
             : response()->json(['message' => 'Tarif tidak ditemukan.'], 404);
     }
 
+    // ------------------------------------------------------------------
 
     private function validasi(Request $request): array
     {

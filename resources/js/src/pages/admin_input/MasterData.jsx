@@ -37,6 +37,26 @@ export default function MasterData() {
   const [errors, setErrors] = useState({});
   const [pesanForm, setPesanForm] = useState('');
 
+  // Sinkronisasi tarif dari Academia
+  const [sinkron, setSinkron] = useState(false);
+  const [hasilSinkron, setHasilSinkron] = useState(null);
+
+  const handleSinkron = async () => {
+    if (!confirm('Tarik semua tarif honor dari Academia?\n\nSeluruh isi tabel tarif saat ini (termasuk data seeder dan input manual) akan diganti dengan data dari Academia.')) return;
+    setSinkron(true);
+    setHasilSinkron(null);
+    setPesanError('');
+    try {
+      const r = await tarifHonorApi.sinkronAcademia();
+      setHasilSinkron(r);
+      await muatData();
+    } catch (e) {
+      setPesanError(e.message);
+    } finally {
+      setSinkron(false);
+    }
+  };
+
   const muatData = async () => {
     setLoading(true);
     setPesanError('');
@@ -218,6 +238,15 @@ export default function MasterData() {
                 />
               </div>
 
+              <button
+                onClick={handleSinkron}
+                disabled={sinkron}
+                className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-[14px] bg-white border border-slate-300 text-slate-700 hover:border-[#1687F5] hover:text-[#1687F5] transition-all shadow-sm active:scale-95 disabled:opacity-60"
+              >
+                <i className={`fa-solid fa-rotate ${sinkron ? 'fa-spin' : ''}`}></i>
+                {sinkron ? 'Menarik dari Academia...' : 'Sinkronisasi Academia'}
+              </button>
+
               <button 
                 onClick={bukaTambah}
                 className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-[14px] bg-[#1687F5] hover:bg-blue-600 text-white transition-all shadow-sm active:scale-95"
@@ -226,6 +255,30 @@ export default function MasterData() {
                 Tambah Tarif Baru
               </button>
             </div>
+
+            {hasilSinkron && (
+              <div className="mb-4 rounded-xl border border-green-200 bg-green-50 text-green-700 text-[14px] font-medium px-4 py-3">
+                <div className="font-bold">{hasilSinkron.message}</div>
+                {hasilSinkron.rincianDilewati?.length > 0 && (
+                  <div className="mt-2 text-slate-700">
+                    <div className="font-bold">Baris yang dilewati ({hasilSinkron.dilewati}):</div>
+                    <ul className="list-disc ml-5 text-[13px]">
+                      {hasilSinkron.rincianDilewati.map((x, i) => (
+                        <li key={i}>
+                          <b>{x.alasan}</b> — kelas: {x.jenisKelas || '(kosong)'}, PT: {x.pt || '-'}, jabatan: {x.jabatan || '(kosong)'}, honor: {x.honor ?? '(kosong)'}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {hasilSinkron.ganda > 0 && (
+                  <div className="mt-1 text-amber-700">
+                    Perhatian: {hasilSinkron.ganda} kombinasi jenis kelas + jabatan memiliki lebih dari satu honor
+                    (mis. {hasilSinkron.contohGanda.join('; ')}). Perhitungan akan menandainya "tarif ganda".
+                  </div>
+                )}
+              </div>
+            )}
 
             {pesanError && (
               <div className="mb-4 rounded-xl border border-red-200 bg-red-50 text-red-600 text-[14px] font-medium px-4 py-3 flex items-center justify-between">

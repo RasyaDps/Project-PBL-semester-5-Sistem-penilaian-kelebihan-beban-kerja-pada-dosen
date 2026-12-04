@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\VerifikasiHonorController;
 use App\Http\Controllers\Api\PegawaiAcademiaController;
 use App\Http\Controllers\Api\HonorMingguanController;
 
+
 Route::get('roles', [PegawaiController::class, 'roles']);
 Route::get('pegawai', [PegawaiController::class, 'index']);
 Route::post('pegawai/cari-sister', [PegawaiController::class, 'cariSister']);
@@ -65,4 +66,6 @@ Route::post('pegawai/academia/proses', [PegawaiAcademiaController::class, 'prose
 Route::get('honor-mingguan', [HonorMingguanController::class, 'index']);
 Route::get('honor-mingguan-saya', [HonorMingguanController::class, 'saya']);
 Route::get('honor-mingguan/{idSdm}', [HonorMingguanController::class, 'show']);
+
+Route::post('tarif-honor/sinkron-academia', [TarifHonorController::class, 'sinkronAcademia']);
 });

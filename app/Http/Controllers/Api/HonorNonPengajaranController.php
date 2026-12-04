@@ -31,7 +31,7 @@ class HonorNonPengajaranController extends Controller
         $pegawai = DB::table('pegawai as p')
             ->leftJoin('dosen_tetap as dt', 'dt.nip', '=', 'p.nip')
             ->whereIn('p.id_sdm', $rows->keys())
-            ->get(['p.nip', 'p.id_sdm', 'p.nama_pegawai', 'dt.jabatan_fungsional', 'dt.golongan', 'dt.program_studi'])
+            ->get($this->kolomPegawai(['p.nip', 'p.id_sdm', 'p.nama_pegawai']))
             ->keyBy('id_sdm');
         $verifikasi = DB::table('verifikasi_honor_non_pengajaran')->where('id_smt', $smt)->pluck('status', 'id_sdm');
 
@@ -40,7 +40,7 @@ class HonorNonPengajaranController extends Controller
             $p = $pegawai->get($idSdm);
             $nama = $p->nama_pegawai ?? ($baris->first()->nama_dosen ?: $idSdm);
             if ($jurusan !== '' && ($p->program_studi ?? null) !== $jurusan) {
-                continue;
+                continue; // filter opsional; frontend memfilter sendiri lewat FilterJurusan
             }
             if ($q !== '' && !str_contains(mb_strtolower($nama), $q) && !str_contains((string) ($p->nip ?? ''), $q)) {
                 continue;
@@ -111,7 +111,7 @@ class HonorNonPengajaranController extends Controller
             return response()->json(['message' => 'Belum ada data non-pengajaran untuk dosen dan periode ini. Jalankan sinkronisasi.'], 404);
         }
         $p = DB::table('pegawai as p')->leftJoin('dosen_tetap as dt', 'dt.nip', '=', 'p.nip')
-            ->where('p.id_sdm', $idSdm)->first(['p.nip', 'p.nama_pegawai', 'dt.jabatan_fungsional', 'dt.golongan', 'dt.program_studi']);
+            ->where('p.id_sdm', $idSdm)->first($this->kolomPegawai(['p.nip', 'p.nama_pegawai']));
         $v = DB::table('verifikasi_honor_non_pengajaran')->where('id_sdm', $idSdm)->where('id_smt', $smt)->first();
         $pph = (float) config('sister.honor.pph_persen', 12);
 
@@ -189,5 +189,19 @@ class HonorNonPengajaranController extends Controller
             'catatan' => $r->catatan_honor,
             'urutanDosen' => $r->urutan_dosen,
         ];
+    }
+
+    /** Kolom jabatan/golongan/prodi: dosen_tetap diutamakan, jika kosong pakai data pegawai hasil tarikan Academia. */
+    private function kolomPegawai(array $dasar): array
+    {
+        if (\Illuminate\Support\Facades\Schema::hasColumn('pegawai', 'program_studi')) {
+            return array_merge($dasar, [
+                DB::raw('COALESCE(dt.jabatan_fungsional, p.jabatan_fungsional) as jabatan_fungsional'),
+                DB::raw('COALESCE(dt.golongan, p.golongan) as golongan'),
+                DB::raw('COALESCE(dt.program_studi, p.program_studi) as program_studi'),
+            ]);
+        }
+
+        return array_merge($dasar, ['dt.jabatan_fungsional', 'dt.golongan', 'dt.program_studi']);
     }
 }

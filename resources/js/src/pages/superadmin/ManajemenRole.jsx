@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { pegawaiApi } from '../../pegawaiApi';
 import TarikPegawaiAcademia from './TarikPegawaiAcademia';
+import FilterJurusan, { cocokJurusan } from '../../FilterJurusan';
 
 // =========================================
 // KOMPONEN DROPDOWN DENGAN FITUR SEARCH
@@ -189,10 +190,7 @@ export default function ManajemenRole() {
   const prodiOptions = [
     "Teknik Informatika",
     "Teknik Multimedia dan Jaringan",
-    "Teknik Komputer dan Jaringan",
-    "Teknik Multimedia Digital",
-    " Instrumentasi dan Kontrol Industri",
-    "Administrasi Bisnis"
+    "Teknik Komputer dan Jaringan"
   ];
 
   const jafungOptions = [
@@ -448,7 +446,7 @@ export default function ManajemenRole() {
       user.nip.includes(searchQuery) ||
       (user.nidn && user.nidn.includes(searchQuery))
   ).filter(
-    (user) => !filterHomebase || (user.prodi || '').toLowerCase().includes(filterHomebase.toLowerCase())
+    (user) => cocokJurusan(user.prodi, filterHomebase)
   );
 
   // Pagination
@@ -545,14 +543,8 @@ export default function ManajemenRole() {
             </div>
 
             <div className="flex items-end gap-3">
-            <div className="w-[260px]">
-              <SearchableDropdown
-                label="Home Base"
-                placeholder="Semua Home Base"
-                options={prodiOptions}
-                value={filterHomebase}
-                onChange={(val) => { setFilterHomebase(val); setHalaman(1); }}
-              />
+            <div>
+              <FilterJurusan value={filterHomebase} onChange={(v) => { setFilterHomebase(v); setHalaman(1); }} />
             </div>
             <div className="relative">
               <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">

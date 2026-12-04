@@ -117,6 +117,10 @@ class NonPengajaranService
         if (!$g && $nip) {
             $g = DB::table('dosen_tetap')->where('nip', $nip)->value('golongan');
         }
+        if (!$g && $nip && \Illuminate\Support\Facades\Schema::hasColumn('pegawai', 'golongan')) {
+            // data pegawai hasil tarikan Academia
+            $g = DB::table('pegawai')->where('nip', $nip)->value('golongan');
+        }
 
         return $g ? (string) $g : null;
     }

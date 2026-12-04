@@ -27,4 +27,12 @@ export default defineConfig({
       '/api': { target: 'http://127.0.0.1:8000', changeOrigin: true },
     },
   },
+
+  server: {
+  port: 3000,
+  proxy: {
+    '/api':  { target: 'http://127.0.0.1:8000' },
+    '/auth': { target: 'http://127.0.0.1:8000' },
+  },
+},
 });

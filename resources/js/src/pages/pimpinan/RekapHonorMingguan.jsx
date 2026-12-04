@@ -138,7 +138,7 @@ export default function RekapHonorMingguan({ idSdm, smt, saya = false, dataAwal 
                   <td className="px-6 py-4 text-center">
                     <button type="button" onClick={() => setPilih(m)}
                       className="px-4 py-2 rounded-lg border border-slate-300 font-bold hover:bg-slate-50">
-                      Lihat Detail
+                      Lihat Honor
                     </button>
                   </td>
                 </tr>
@@ -191,10 +191,10 @@ export default function RekapHonorMingguan({ idSdm, smt, saya = false, dataAwal 
                       <td className="px-5 py-4">{sks(k.sks)}</td>
                       <td className="px-5 py-4"><Lencana teks={k.status} /></td>
                       <td className="px-5 py-4 text-[13px] whitespace-nowrap">
-                        wajib {sks(k.sksWajib)}, 
-                        · 100% {sks(k.sks100)}, 
-                        · 50% {sks(k.sks50)}, 
-                        · tdk dibayar {sks(k.sksTidakDibayar)}
+                        wajib : {sks(k.sksWajib)} 
+                        <br /> 100%  : {sks(k.sks100)} 
+                        <br />50%   : {sks(k.sks50)} 
+                      <br />tdk dibayar : {sks(k.sksTidakDibayar)}
                       </td>
                       <td className="px-5 py-4 whitespace-nowrap">{rp(k.tarif)}</td>
                       <td className="px-5 py-4 whitespace-nowrap">
