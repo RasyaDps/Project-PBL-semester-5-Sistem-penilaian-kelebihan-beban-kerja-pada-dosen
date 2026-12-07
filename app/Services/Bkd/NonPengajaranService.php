@@ -110,13 +110,10 @@ class NonPengajaranService
         return $hasil;
     }
 
-    /** Golongan dosen pada semester itu: snapshot dosen_semester dulu, lalu dosen_tetap. */
+    /** Golongan dosen pada semester itu: snapshot dosen_semester dulu, lalu data pegawai. */
     private function golongan(string $idSdm, string $smt, ?string $nip): ?string
     {
         $g = DB::table('dosen_semester')->where('id_sdm', $idSdm)->where('id_smt', $smt)->value('golongan');
-        if (!$g && $nip) {
-            $g = DB::table('dosen_tetap')->where('nip', $nip)->value('golongan');
-        }
         if (!$g && $nip && \Illuminate\Support\Facades\Schema::hasColumn('pegawai', 'golongan')) {
             // data pegawai hasil tarikan Academia
             $g = DB::table('pegawai')->where('nip', $nip)->value('golongan');

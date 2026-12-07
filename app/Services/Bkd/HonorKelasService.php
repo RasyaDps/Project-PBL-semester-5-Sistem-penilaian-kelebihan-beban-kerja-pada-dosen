@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\DB;
  * tentukan status kelas, hitung honor kelebihan, simpan ke kelas_bkd.
  * Dipakai oleh artisan sister:kelas-bkd dan oleh sinkronisasi dari web.
  *
- * Kelompok dosen (DS / DT-1..3) dan SKS wajib/maks diambil dari DATA PEGAWAI (dosen_tetap.kelompok_dosen),
+ * Kelompok dosen (DS / DT-1..3) dan SKS wajib/maks diambil dari DATA PEGAWAI (pegawai.kelompok_dosen),
  * juga untuk semester lampau. dosen_semester hanya cadangan. Honor hanya dihitung untuk dosen tetap.
  */
 class HonorKelasService
@@ -25,7 +25,7 @@ class HonorKelasService
     public static function muatTarif(): array
     {
         return PenentuStatusKelas::indeksTarif(
-            DB::table('tarif_honor')->get(['jenis_kelas', 'jabatan_golongan', 'honor', 'tanggal_expired'])
+            DB::table('tarif_honor')->get(['jenis_kelas', 'id_jenis_kelas', 'jabatan_golongan', 'honor', 'tanggal_expired'])
         );
     }
 
@@ -90,7 +90,7 @@ class HonorKelasService
         } else {
             $alasan = $hasil['jenis'] === 'partime'
                 ? 'dosen part-time: honor mengikuti kontrak, tidak dihitung dengan pita 100%/50%'
-                : 'NIP tidak ada di dosen_tetap maupun dosen_partime: honor tidak dihitung';
+                : 'NIP tidak ada di data pegawai: honor tidak dihitung';
             foreach ($baris as &$b) {
                 $b['sks_dibayar_100'] = null;
                 $b['sks_dibayar_50'] = null;
@@ -131,32 +131,27 @@ class HonorKelasService
         return $hasil;
     }
 
-    /** 'tetap' | 'partime' | 'tidak_dikenal' menurut tabel dosen_tetap / dosen_partime. */
+    /** 'tetap' | 'partime' | 'tidak_dikenal' menurut pegawai.tipe_dosen. */
     public static function jenisDosen(?string $nip): string
     {
         if (!$nip) {
             return 'tidak_dikenal';
         }
-        if (DB::table('dosen_tetap')->where('nip', $nip)->exists()) {
-            return 'tetap';
+        $p = DB::table('pegawai')->where('nip', $nip)->first(['tipe_dosen']);
+        if (!$p) {
+            return 'tidak_dikenal';
+        }
+        if ($p->tipe_dosen === 'tetap' || $p->tipe_dosen === 'partime') {
+            return $p->tipe_dosen;
         }
 
-        if (DB::table('dosen_partime')->where('nip', $nip)->exists()) {
-            return 'partime';
-        }
-
-        // pegawai yang ada di data pegawai tetapi belum tercatat di dosen_tetap/dosen_partime dianggap dosen tetap
-        // (config sister.honor.anggap_tetap, bawaan true); dosen part-time harus ada di dosen_partime agar tidak ikut
-        if (config('sister.honor.anggap_tetap', true) && DB::table('pegawai')->where('nip', $nip)->exists()) {
-            return 'tetap';
-        }
-
-        return 'tidak_dikenal';
+        // pegawai yang belum ditandai tipe_dosen dianggap dosen tetap (config sister.honor.anggap_tetap, bawaan true)
+        return config('sister.honor.anggap_tetap', true) ? 'tetap' : 'tidak_dikenal';
     }
 
     /**
      * @return array [kelompok|null, sks wajib|null, sks maks|null, sumber|null]
-     * Urutan: opsi manual, data pegawai (dosen_tetap.kelompok_dosen), lalu dosen_semester sebagai cadangan.
+     * Urutan: opsi manual, data pegawai (pegawai.kelompok_dosen), lalu dosen_semester sebagai cadangan.
      */
     public static function kelompok(string $idSdm, ?string $nip, string $smt, ?string $manual = null): array
     {
@@ -164,7 +159,7 @@ class HonorKelasService
         if ($manual && isset($peta[$manual])) {
             return [$manual, $peta[$manual][0], $peta[$manual][1], 'opsi manual'];
         }
-        $kel = $nip ? DB::table('dosen_tetap')->where('nip', $nip)->value('kelompok_dosen') : null;
+        $kel = $nip ? DB::table('pegawai')->where('nip', $nip)->value('kelompok_dosen') : null;
         if ($kel && isset($peta[$kel])) {
             return [$kel, $peta[$kel][0], $peta[$kel][1], 'data pegawai'];
         }

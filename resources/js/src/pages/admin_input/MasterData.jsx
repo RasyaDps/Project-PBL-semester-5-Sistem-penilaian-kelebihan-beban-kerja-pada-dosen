@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { tarifHonorApi } from '../../tarifHonorApi';
 import TarifNonPengajaran from './TarifNonPengajaran';
+import PerdirPanel from './PerdirPanel';
+import { konfirmasi, beritahu } from '../../Dialog';
 
 const JENIS_LABEL = { REGULER: 'REGULER', KERJASAMA: 'KERJA SAMA', PASCASARJANA: 'PASCASARJANA' };
 const FORM_TARIF_KOSONG = {
@@ -42,7 +44,11 @@ export default function MasterData() {
   const [hasilSinkron, setHasilSinkron] = useState(null);
 
   const handleSinkron = async () => {
-    if (!confirm('Tarik semua tarif honor dari Academia?\n\nSeluruh isi tabel tarif saat ini (termasuk data seeder dan input manual) akan diganti dengan data dari Academia.')) return;
+    const ya = await konfirmasi(
+      'Seluruh isi tabel tarif saat ini (termasuk data seeder dan input manual) akan diganti dengan data dari Academia.',
+      { judul: 'Tarik Tarif dari Academia?', tombolYa: 'Ya, Tarik & Ganti', bahaya: true }
+    );
+    if (!ya) return;
     setSinkron(true);
     setHasilSinkron(null);
     setPesanError('');
@@ -124,7 +130,7 @@ export default function MasterData() {
       const res = editId ? await tarifHonorApi.ubah(editId, payload) : await tarifHonorApi.tambah(payload);
       await muatData();
       setIsModalTarifOpen(false);
-      alert(res.message);
+      beritahu(res.message, { tipe: 'sukses' });
     } catch (err) {
       setErrors(err.errors || {});
       setPesanForm(err.message);
@@ -134,7 +140,12 @@ export default function MasterData() {
   };
 
   const handleDeleteTarif = async (id) => {
-    if (!confirm("Apakah Anda yakin ingin menghapus data tarif ini?")) return;
+    const ya = await konfirmasi('Apakah Anda yakin ingin menghapus data tarif ini?', {
+      judul: 'Hapus Tarif',
+      tombolYa: 'Ya, Hapus',
+      bahaya: true,
+    });
+    if (!ya) return;
     try {
       await tarifHonorApi.hapus(id);
       await muatData();
@@ -375,80 +386,10 @@ export default function MasterData() {
         {/* TAB: TARIF NON-PENGAJARAN */}
         {activeTab === 'nonPengajaran' && <TarifNonPengajaran />}
 
-        {/* TAB: DOKUMEN PERDIR (belum disambungkan ke database) */}
+        {/* TAB: DOKUMEN PERDIR (PDF di database + riwayat pengubah) */}
         {activeTab === 'perdir' && (
           <div className="animate-fadeIn">
-            <div className="flex justify-between items-center mb-6">
-              <h2 className="text-[18px] font-bold text-slate-800">Daftar Dokumen Hukum</h2>
-              <button className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-[14px] bg-[#1687F5] hover:bg-blue-600 text-white transition-all shadow-sm active:scale-95">
-                <i className="fa-solid fa-cloud-arrow-up"></i>
-                Upload Perdir Baru
-              </button>
-            </div>
-
-            <div className="w-full bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse min-w-max">
-                  <thead className="bg-slate-50 border-b border-slate-200">
-                    <tr>
-                      <th className="px-6 py-4 text-[13px] font-bold text-slate-700">NOMOR PERATURAN</th>
-                      <th className="px-6 py-4 text-[13px] font-bold text-slate-700">JUDUL DOKUMEN</th>
-                      <th className="px-6 py-4 text-[13px] font-bold text-slate-700">TANGGAL PENETAPAN</th>
-                      <th className="px-6 py-4 text-[13px] font-bold text-slate-700">FILE LAMPIRAN</th>
-                      <th className="px-6 py-4 text-[13px] font-bold text-slate-700 text-center">STATUS</th>
-                      <th className="px-6 py-4 text-[13px] font-bold text-slate-700 text-center">AKSI</th>
-                    </tr>
-                  </thead>
-                  <tbody className="text-[14px] text-slate-700 font-medium divide-y divide-slate-100">
-                    
-                    <tr className="hover:bg-slate-50 transition-colors">
-                      <td className="px-6 py-4 font-extrabold text-slate-900">SK-DIR/023/2026</td>
-                      <td className="px-6 py-4 text-slate-600">Standar Tarif Honorarium<br />SKS TA 2026/2027</td>
-                      <td className="px-6 py-4 text-slate-500">01 Agustus 2026</td>
-                      <td className="px-6 py-4">
-                        <a href="#" className="inline-flex items-center gap-2 text-[#1687F5] font-bold hover:underline">
-                          <i className="fa-solid fa-file-pdf text-red-500"></i>
-                          SK_Tarif_2026.pdf
-                        </a>
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <span className="inline-flex px-3 py-1 rounded-full border border-green-200 text-green-700 bg-green-50 text-[12px] font-bold">
-                          Berlaku
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <button className="w-8 h-8 rounded-lg text-red-500 hover:bg-red-50 hover:text-red-700 transition-all active:scale-95">
-                          <i className="fa-solid fa-trash-can"></i>
-                        </button>
-                      </td>
-                    </tr>
-
-                    <tr className="hover:bg-slate-50 transition-colors bg-slate-50/50">
-                      <td className="px-6 py-4 font-extrabold text-slate-500">SK-DIR/023/2025</td>
-                      <td className="px-6 py-4 text-slate-500">Standar Tarif Honorarium<br />SKS TA 2025/2026</td>
-                      <td className="px-6 py-4 text-slate-500">01 Agustus 2025</td>
-                      <td className="px-6 py-4">
-                        <a href="#" className="inline-flex items-center gap-2 text-slate-500 font-bold hover:text-slate-800 hover:underline">
-                          <i className="fa-solid fa-file-pdf text-slate-400"></i>
-                          SK_Tarif_2025.pdf
-                        </a>
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <span className="inline-flex px-3 py-1 rounded-full border border-red-200 text-red-600 bg-red-50 text-[12px] font-bold">
-                          Tidak Berlaku
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 text-center">
-                        <button className="w-8 h-8 rounded-lg text-red-500 hover:bg-red-50 hover:text-red-700  transition-all active:scale-95">
-                          <i className="fa-solid fa-trash-can"></i>
-                        </button>
-                      </td>
-                    </tr>
-
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <PerdirPanel />
           </div>
         )}
 

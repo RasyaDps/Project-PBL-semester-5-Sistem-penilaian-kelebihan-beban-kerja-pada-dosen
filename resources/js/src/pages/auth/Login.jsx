@@ -140,7 +140,7 @@ export default function Login() {
               </div>
             </div>
 
-            {/* Tombol Masuk (tanpa SSO: NIP + password dari data pegawai) */}
+            {/* Login biasa: NIP + password. Login SSO dimulai dari tombol di halaman landing (/auth/sso) dan kembali ke sini. */}
             <button
               type="submit"
               disabled={loading}
@@ -148,17 +148,6 @@ export default function Login() {
             >
               {loading ? 'Memproses...' : 'Masuk'}
             </button>
-
-            {/* Login SSO PNJ: dimulai dari sini, kembali ke halaman ini setelah berhasil */}
-            <div className="flex items-center gap-3 text-slate-400 text-[13px] font-medium">
-              <span className="flex-1 h-px bg-slate-200"></span>atau<span className="flex-1 h-px bg-slate-200"></span>
-            </div>
-            <a
-              href="/auth/sso"
-              className="text-center border-2 border-[#2b88d8] text-[#2b88d8] hover:bg-[#2b88d8] hover:text-white py-3.5 rounded-xl font-bold text-[16px] transition-all"
-            >
-              Masuk dengan SSO PNJ
-            </a>
           </form>
         </div>
 

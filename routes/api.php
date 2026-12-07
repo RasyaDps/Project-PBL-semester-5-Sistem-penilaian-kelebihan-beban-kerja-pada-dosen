@@ -11,7 +11,9 @@ use App\Http\Controllers\Api\DistribusiSksController;
 use App\Http\Controllers\Api\VerifikasiHonorController;
 use App\Http\Controllers\Api\PegawaiAcademiaController;
 use App\Http\Controllers\Api\HonorMingguanController;
-
+use App\Http\Controllers\Api\RekapHonorController;
+use App\Http\Controllers\Api\DashboardController;
+use App\Http\Controllers\Api\PerdirController;
 
 Route::get('roles', [PegawaiController::class, 'roles']);
 Route::get('pegawai', [PegawaiController::class, 'index']);
@@ -68,4 +70,16 @@ Route::get('honor-mingguan-saya', [HonorMingguanController::class, 'saya']);
 Route::get('honor-mingguan/{idSdm}', [HonorMingguanController::class, 'show']);
 
 Route::post('tarif-honor/sinkron-academia', [TarifHonorController::class, 'sinkronAcademia']);
+Route::get('rekap-honor', [RekapHonorController::class, 'index']);
+
+Route::get('dashboard/ringkasan', [DashboardController::class, 'ringkasan']);
+Route::get('dashboard/admin', [DashboardController::class, 'admin']);
+
+Route::get('perdir', [PerdirController::class, 'index']);
+Route::get('perdir/{id}/berkas', [PerdirController::class, 'berkas']);
+Route::get('perdir/{id}/riwayat', [PerdirController::class, 'riwayat']);
+Route::get('perdir-riwayat', [PerdirController::class, 'riwayatSemua']);
+Route::post('perdir', [PerdirController::class, 'store']);
+Route::post('perdir/{id}', [PerdirController::class, 'update']);
+Route::delete('perdir/{id}', [PerdirController::class, 'destroy']);
 });

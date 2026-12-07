@@ -70,14 +70,11 @@ class AuthController extends Controller
     {
         $nip = $request->user('akun')->nip;
         $p = DB::table('pegawai as p')
-            ->leftJoin('dosen_tetap as dt', 'dt.nip', '=', 'p.nip')
-            ->leftJoin('dosen_partime as dp', 'dp.nip', '=', 'p.nip')
             ->where('p.nip', $nip)
             ->first([
                 'p.nip', 'p.nama_pegawai', 'p.nidn', 'p.nama_status_pegawai',
-                'dt.nip as tetap', 'dp.nip as partime',
-                'dt.program_studi', 'dt.jabatan_fungsional', 'dt.golongan',
-                'dt.tugas_tambahan', 'dt.tugas_mulai', 'dt.tugas_selesai',
+                'p.tipe_dosen', 'p.program_studi', 'p.jabatan_fungsional', 'p.golongan',
+                DB::raw('COALESCE(p.tugas_tambahan, p.jabatan_struktural) as tugas_tambahan'), 'p.tugas_mulai', 'p.tugas_selesai',
             ]);
         if (!$p) {
             return response()->json(['message' => 'Data pegawai tidak ditemukan.'], 404);
@@ -89,7 +86,7 @@ class AuthController extends Controller
             'nama' => $p->nama_pegawai,
             'nidn' => $p->nidn,
             'statusPegawai' => $p->nama_status_pegawai,
-            'jenis' => $p->tetap ? 'tetap' : ($p->partime ? 'partime' : null),
+            'jenis' => $p->tipe_dosen,
             'programStudi' => $p->program_studi,
             'jabatanFungsional' => $p->jabatan_fungsional,
             'golongan' => $p->golongan,

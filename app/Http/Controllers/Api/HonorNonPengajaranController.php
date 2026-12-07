@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Services\Bkd\HonorNonPengajaran;
 use App\Services\Bkd\LaporanHonor;
+use App\Services\Bkd\PajakHonor;
 use App\Support\SemesterHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,7 +30,6 @@ class HonorNonPengajaranController extends Controller
 
         $rows = DB::table('kegiatan_non_pengajaran')->where('id_smt', $smt)->get()->groupBy('id_sdm');
         $pegawai = DB::table('pegawai as p')
-            ->leftJoin('dosen_tetap as dt', 'dt.nip', '=', 'p.nip')
             ->whereIn('p.id_sdm', $rows->keys())
             ->get($this->kolomPegawai(['p.nip', 'p.id_sdm', 'p.nama_pegawai']))
             ->keyBy('id_sdm');
@@ -66,6 +66,7 @@ class HonorNonPengajaranController extends Controller
                 'nama' => $nama,
                 'jabatan' => $p->jabatan_fungsional ?? null,
                 'golongan' => $p->golongan ?? null,
+                'pphPersen' => PajakHonor::persen(PajakHonor::golonganDosen((string) $idSdm, $smt, $p->nip ?? null), $pph),
                 'jurusan' => $p->program_studi ?? null,
                 'pendidikan' => $tab[HonorNonPengajaran::TAB_PENDIDIKAN],
                 'penunjang' => $tab[HonorNonPengajaran::TAB_PENUNJANG],
@@ -74,7 +75,7 @@ class HonorNonPengajaranController extends Controller
         }
         usort($data, fn ($a, $b) => strcmp($a['nama'], $b['nama']));
 
-        $jurusanOpsi = DB::table('dosen_tetap')->whereNotNull('program_studi')->where('program_studi', '!=', '')
+        $jurusanOpsi = DB::table('pegawai')->whereNotNull('program_studi')->where('program_studi', '!=', '')
             ->distinct()->orderBy('program_studi')->pluck('program_studi');
 
         return response()->json(['data' => $data, 'jurusan' => $jurusanOpsi, 'pphPersen' => $pph,
@@ -110,10 +111,10 @@ class HonorNonPengajaranController extends Controller
         if ($rows->isEmpty()) {
             return response()->json(['message' => 'Belum ada data non-pengajaran untuk dosen dan periode ini. Jalankan sinkronisasi.'], 404);
         }
-        $p = DB::table('pegawai as p')->leftJoin('dosen_tetap as dt', 'dt.nip', '=', 'p.nip')
+        $p = DB::table('pegawai as p')
             ->where('p.id_sdm', $idSdm)->first($this->kolomPegawai(['p.nip', 'p.nama_pegawai']));
         $v = DB::table('verifikasi_honor_non_pengajaran')->where('id_sdm', $idSdm)->where('id_smt', $smt)->first();
-        $pph = (float) config('sister.honor.pph_persen', 12);
+        $pph = PajakHonor::persen(PajakHonor::golonganDosen($idSdm, $smt, $p->nip ?? null)); // PPh 21 menurut golongan dosen
 
         $grup = [];
         foreach ($rows as $r) {
@@ -191,17 +192,9 @@ class HonorNonPengajaranController extends Controller
         ];
     }
 
-    /** Kolom jabatan/golongan/prodi: dosen_tetap diutamakan, jika kosong pakai data pegawai hasil tarikan Academia. */
+    /** Kolom jabatan/golongan/prodi diambil dari tabel pegawai (hasil tarikan Academia). */
     private function kolomPegawai(array $dasar): array
     {
-        if (\Illuminate\Support\Facades\Schema::hasColumn('pegawai', 'program_studi')) {
-            return array_merge($dasar, [
-                DB::raw('COALESCE(dt.jabatan_fungsional, p.jabatan_fungsional) as jabatan_fungsional'),
-                DB::raw('COALESCE(dt.golongan, p.golongan) as golongan'),
-                DB::raw('COALESCE(dt.program_studi, p.program_studi) as program_studi'),
-            ]);
-        }
-
-        return array_merge($dasar, ['dt.jabatan_fungsional', 'dt.golongan', 'dt.program_studi']);
+        return array_merge($dasar, ['p.jabatan_fungsional', 'p.golongan', 'p.program_studi']);
     }
 }

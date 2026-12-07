@@ -28,10 +28,8 @@ class HonorController extends Controller
 
         $kelas = DB::table('kelas_bkd')->where('id_smt', $smt)->orderBy('mata_kuliah')->orderBy('kelas')->get()->groupBy('id_sdm');
         $pegawai = DB::table('pegawai as p')
-            ->leftJoin('dosen_tetap as dt', 'dt.nip', '=', 'p.nip')
-            ->leftJoin('dosen_partime as dp', 'dp.nip', '=', 'p.nip')
             ->whereIn('p.id_sdm', $kelas->keys())
-            ->get(['p.nip', 'p.id_sdm', 'p.nama_pegawai', 'dt.nip as tetap', 'dp.nip as partime', 'dt.kelompok_dosen'])
+            ->get(['p.nip', 'p.id_sdm', 'p.nama_pegawai', 'p.tipe_dosen', 'p.kelompok_dosen'])
             ->keyBy('id_sdm');
         $verifikasi = DB::table('verifikasi_honor')->where('id_smt', $smt)->pluck('status', 'id_sdm');
 
@@ -49,7 +47,7 @@ class HonorController extends Controller
                 'nip' => $p->nip ?? null,
                 'idSdm' => $idSdm,
                 'nama' => $nama,
-                'jenis' => !$p ? null : ($p->tetap ? 'tetap' : ($p->partime ? 'partime' : null)),
+                'jenis' => $p->tipe_dosen ?? null,
                 'kelompok' => $kel,
                 'sksWajib' => PenghitungHonor::SKS_KELOMPOK[$kel][0] ?? null,
                 'sksMaks' => PenghitungHonor::SKS_KELOMPOK[$kel][1] ?? null,

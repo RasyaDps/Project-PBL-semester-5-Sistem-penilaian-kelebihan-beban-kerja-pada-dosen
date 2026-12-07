@@ -56,6 +56,8 @@ class SsoController extends Controller
 
     public function callback(Request $request): RedirectResponse
     {
+
+    
         $simpan = $request->session()->pull('sso');
         if ($request->query('error')) {
             return $this->gagal('SSO menolak permintaan: ' . $request->query('error_description', $request->query('error')));

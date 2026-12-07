@@ -6,7 +6,7 @@ use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Hanya MEMBACA tabel (dosen_semester, kelas_bkd, dosen_tetap, dosen_partime). Tidak memanggil SISTER.
+ * Hanya MEMBACA tabel (dosen_semester, kelas_bkd, pegawai). Tidak memanggil SISTER.
  *  - tanpa --nip/--id-sdm : ringkasan semua dosen yang punya kelas_bkd pada semester itu
  *  - dengan --nip/--id-sdm: rincian satu dosen sampai honor
  */
@@ -163,10 +163,8 @@ class LihatHonorKelas extends Command
         if (!$nip) {
             return 'tidak dikenal';
         }
-        if (DB::table('dosen_tetap')->where('nip', $nip)->exists()) {
-            return 'tetap';
-        }
-        return DB::table('dosen_partime')->where('nip', $nip)->exists() ? 'part-time' : 'tidak dikenal';
+        $t = DB::table('pegawai')->where('nip', $nip)->value('tipe_dosen');
+        return $t === 'tetap' ? 'tetap' : ($t === 'partime' ? 'part-time' : 'tidak dikenal');
     }
 
     private function rp($angka): string

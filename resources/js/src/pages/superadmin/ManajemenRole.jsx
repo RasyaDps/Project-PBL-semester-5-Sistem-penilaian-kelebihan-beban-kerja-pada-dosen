@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react';
 import { pegawaiApi } from '../../pegawaiApi';
 import TarikPegawaiAcademia from './TarikPegawaiAcademia';
 import FilterJurusan, { cocokJurusan } from '../../FilterJurusan';
+import { konfirmasi, beritahu } from '../../Dialog';
 
 // =========================================
 // KOMPONEN DROPDOWN DENGAN FITUR SEARCH
@@ -331,7 +332,12 @@ export default function ManajemenRole() {
   };
 
   const handleDelete = async (nip, nama) => {
-    if (!window.confirm(`Apakah Anda yakin ingin menghapus akun ${nama}?`)) return;
+    const ya = await konfirmasi(`Apakah Anda yakin ingin menghapus akun ${nama}?`, {
+      judul: 'Hapus Akun',
+      tombolYa: 'Ya, Hapus',
+      bahaya: true,
+    });
+    if (!ya) return;
     try {
       await pegawaiApi.hapus(nip);
       await muatData();
@@ -430,7 +436,7 @@ export default function ManajemenRole() {
         : await pegawaiApi.tambah(payload);
       await muatData();
       setIsModalOpen(false);
-      alert(res.message);
+      beritahu(res.message, { tipe: 'sukses' });
     } catch (err) {
       setErrors(err.errors || {});
       setPesanForm(err.message);

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { honorApi } from '../../HonorApi';
 import RekapHonorMingguan from '../pimpinan/RekapHonorMingguan';
 import FilterJurusan, { cocokJurusan } from '../../FilterJurusan';
+import { konfirmasi } from '../../Dialog';
 
 // Panel aksi Keuangan: Tolak (wajib alasan) / Setujui, atau penanda terkunci bila sudah terverifikasi.
 function AksiVerifikasi({ status, catatan, peringatan, ringkasan, sibuk, galat, onSetujui, onTolak }) {
@@ -30,8 +31,12 @@ function AksiVerifikasi({ status, catatan, peringatan, ringkasan, sibuk, galat, 
     }
   };
 
-  const setujui = () => {
-    if (window.confirm('Setujui dan verifikasi data honor ini? Setelah diverifikasi data terkunci.')) onSetujui();
+  const setujui = async () => {
+    const ya = await konfirmasi('Setujui dan verifikasi data honor ini? Setelah diverifikasi data terkunci.', {
+      judul: 'Verifikasi Honor',
+      tombolYa: 'Ya, Verifikasi',
+    });
+    if (ya) onSetujui();
   };
 
   return (

@@ -19,10 +19,25 @@ export default function LandingPage() {
             Masuk untuk mengakses Sistem Informasi Honor menggunakan akun institusi
           </p>
 
-          <Link to="/login" className="inline-flex items-center justify-center gap-3 bg-[#2b88d8] hover:bg-[#1a6ebd] text-white px-10 py-4 rounded-xl font-semibold text-[18px] transition-all w-full max-w-[340px] shadow-lg hover:shadow-xl hover:-translate-y-1">
-            <i className="fa-solid fa-lock"></i>
-            Masuk dengan SSO &rarr;
-          </Link>
+          <div className="flex flex-col items-center gap-4">
+            {/* Login SSO PNJ: harus <a> biasa (bukan <Link>) karena /auth/sso dilayani Laravel, lalu diteruskan ke server CAS */}
+            <a
+              href="/auth/sso"
+              className="inline-flex items-center justify-center gap-3 bg-[#2b88d8] hover:bg-[#1a6ebd] text-white px-10 py-4 rounded-xl font-semibold text-[18px] transition-all w-full max-w-[340px] shadow-lg hover:shadow-xl hover:-translate-y-1"
+            >
+              <i className="fa-solid fa-lock"></i>
+              Login dengan SSO &rarr;
+            </a>
+
+            {/* Login biasa: form NIP + password di halaman /login */}
+            <Link
+              to="/login"
+              className="inline-flex items-center justify-center gap-3 bg-white border-2 border-[#2b88d8] text-[#2b88d8] hover:bg-[#2b88d8] hover:text-white px-10 py-4 rounded-xl font-semibold text-[18px] transition-all w-full max-w-[340px] shadow-sm hover:shadow-lg hover:-translate-y-1"
+            >
+              <i className="fa-solid fa-user"></i>
+              Login Biasa
+            </Link>
+          </div>
         </div>
 
         {/* Placeholder Gambar Gedung (Kiri Bawah) */}

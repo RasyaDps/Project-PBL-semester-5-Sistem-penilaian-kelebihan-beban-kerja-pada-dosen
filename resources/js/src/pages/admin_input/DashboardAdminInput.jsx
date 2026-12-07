@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
-import { honorApi } from '../../HonorApi';
-import { tarifHonorApi } from '../../TarifHonorApi';
-import { useSinkronisasi } from './UseSinkronisasi';
+import { honorApi } from '../../honorApi';
+import { tarifHonorApi } from '../../tarifHonorApi';
+import { useSinkronisasi } from './useSinkronisasi';
 import PanelSinkronisasi from './PanelSinkronisasi';
 import { useSinkronAcademia } from '../../useSinkronAcademia';
 import PanelSinkronAcademia from './PanelSinkronAcademia';
@@ -94,7 +94,7 @@ export default function DashboardAdminInput() {
               }`}
             >
               <i className={`fa-solid fa-rotate ${isSyncing ? 'animate-spin' : ''}`}></i>
-              {isSyncing ? 'Menarik Data SISTER...' : 'Sinkronisasi SISTER'}
+              {isSyncing ? 'Menarik Data SISTER...' : 'Sinkronisasi SISTER (Non-Pengajaran)'}
             </button>
 
             {/* Tombol Sinkronisasi Academia (distribusi SKS) */}

@@ -5,6 +5,7 @@ import Login from './pages/auth/Login';
 import SelectRole from './pages/auth/SelectRole';
 import ProfilSaya from './components/ProfilSaya';
 import RequireAuth from './RequireAuth';
+import DialogHost from './Dialog';
 
 // Import Dashboard Pimpinan
 import DashboardPengawasan from './pages/pimpinan/DashboardPengawasan';
@@ -37,6 +38,7 @@ import HonorNonPengajaran from './pages/dosen/HonorNonPengajaran';
 function App() {
   return (
     <BrowserRouter>
+     <DialogHost />
       <Routes>
         {/* Rute publik (tanpa login) */}
         <Route path="/landing" element={<LandingPage />} />

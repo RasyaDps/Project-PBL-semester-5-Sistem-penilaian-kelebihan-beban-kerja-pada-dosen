@@ -16,23 +16,14 @@ export default defineConfig({
         }),
         tailwindcss(),
     ],
+    // Vite hanya melayani aset (HMR). Halaman, /api, dan /auth dilayani Laravel di localhost:3000,
+    // jadi tidak perlu proxy.
     server: {
+        host: 'localhost',
+        port: 5173,
+        strictPort: true,
         watch: {
             ignored: ['**/storage/framework/views/**'],
         },
     },
-
-     server: {
-    proxy: {
-      '/api': { target: 'http://127.0.0.1:8000', changeOrigin: true },
-    },
-  },
-
-  server: {
-  port: 3000,
-  proxy: {
-    '/api':  { target: 'http://127.0.0.1:8000' },
-    '/auth': { target: 'http://127.0.0.1:8000' },
-  },
-},
 });

@@ -33,24 +33,22 @@ class SinkronController extends Controller
     public function dosen(): JsonResponse
     {
         $rows = DB::table('pegawai as p')
-            ->leftJoin('dosen_tetap as dt', 'dt.nip', '=', 'p.nip')
-            ->leftJoin('dosen_partime as dp', 'dp.nip', '=', 'p.nip')
             ->whereNotNull('p.id_sdm')->where('p.id_sdm', '!=', '')
             // pegawai hasil tarikan Academia ikut tendik: hanya dosen (tetap/part-time/pendidik) yang disinkronkan
             ->where(function ($q) {
-                $q->whereNotNull('dt.nip')->orWhereNotNull('dp.nip')
+                $q->whereNotNull('p.tipe_dosen')
                     ->orWhereIn(DB::raw('LOWER(p.jenis_sdm)'), ['dosen', 'pendidik'])
                     ->orWhereNull('p.jenis_sdm');
             })
             ->orderBy('p.nama_pegawai')
-            ->get(['p.nip', 'p.id_sdm', 'p.nama_pegawai', 'dt.nip as tetap', 'dp.nip as partime', 'dt.kelompok_dosen']);
+            ->get(['p.nip', 'p.id_sdm', 'p.nama_pegawai', 'p.tipe_dosen', 'p.kelompok_dosen']);
 
         return response()->json([
             'data' => $rows->map(fn ($r) => [
                 'nip' => $r->nip,
                 'idSdm' => $r->id_sdm,
                 'nama' => $r->nama_pegawai,
-                'jenis' => $r->tetap ? 'tetap' : ($r->partime ? 'partime' : null),
+                'jenis' => $r->tipe_dosen,
                 'kelompok' => $r->kelompok_dosen,
             ])->values(),
             'tanpaIdSdm' => DB::table('pegawai')->where(fn ($q) => $q->whereNull('id_sdm')->orWhere('id_sdm', ''))->count(),

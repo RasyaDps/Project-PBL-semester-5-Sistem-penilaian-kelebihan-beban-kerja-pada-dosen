@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { honorApi } from '../../HonorApi';
 import FilterJurusan, { cocokJurusan } from '../../FilterJurusan';
+import { konfirmasi } from '../../Dialog';
 
 const PER_HALAMAN = 10;
 
@@ -31,8 +32,12 @@ function AksiVerifikasi({ status, catatan, peringatan, ringkasan, sibuk, galat, 
     }
   };
 
-  const setujui = () => {
-    if (window.confirm('Setujui dan verifikasi data honor ini? Setelah diverifikasi data terkunci.')) onSetujui();
+  const setujui = async () => {
+    const ya = await konfirmasi('Setujui dan verifikasi data honor ini? Setelah diverifikasi data terkunci.', {
+      judul: 'Verifikasi Honor',
+      tombolYa: 'Ya, Verifikasi',
+    });
+    if (ya) onSetujui();
   };
 
   return (

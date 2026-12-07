@@ -15,7 +15,7 @@ class TarikKelasBkd extends Command
         {smt : Kode semester SISTER, mis. 20252}
         {--nip= : NIP dosen}
         {--id-sdm= : id_sdm dosen (kalau sudah tahu, melewati pencarian)}
-        {--kelompok= : DS, DT-1, DT-2 atau DT-3. Kalau kosong diambil dari data pegawai (dosen_tetap.kelompok_dosen)}';
+        {--kelompok= : DS, DT-1, DT-2 atau DT-3. Kalau kosong diambil dari data pegawai (pegawai.kelompok_dosen)}';
 
     protected $description = 'Tarik kelas pengajaran BKD satu dosen pada satu semester, tentukan status, hitung honor, simpan ke kelas_bkd';
 
@@ -85,9 +85,9 @@ class TarikKelasBkd extends Command
             }, $hasil['baris'])
         );
         if ($hasil['honor'] !== null) {
-            $pajak = PenghitungHonor::pajak((float) $hasil['honor'], (float) config('honor.pph_persen', 12));
+            $pajak = PenghitungHonor::pajak((float) $hasil['honor'], (float) config('sister.honor.pph_persen', 12));
             $this->line('Honor bruto : Rp ' . number_format($pajak['bruto'], 0, ',', '.'));
-            $this->line('PPh ' . config('honor.pph_persen', 12) . '%     : Rp ' . number_format($pajak['pph'], 0, ',', '.'));
+            $this->line('PPh ' . config('sister.honor.pph_persen', 12) . '%     : Rp ' . number_format($pajak['pph'], 0, ',', '.'));
             $this->line('Honor netto : Rp ' . number_format($pajak['netto'], 0, ',', '.'));
         }
         $this->info($hasil['kelas'] . " kelas disimpan ke kelas_bkd (id_sdm $idSdm, semester $smt).");

@@ -61,9 +61,12 @@ class TarifAcademiaService
                     DB::table('tarif_honor')->insert($m + ['created_at' => $now, 'updated_at' => $now]);
                 }
             }
-            // data seeder / input manual lama (tanpa id Academia) dan tarif yang sudah tidak ada di Academia dihapus
+            // data seeder / input manual lama (tanpa id Academia) dan tarif yang sudah tidak ada di Academia dihapus.
+            // Pengecualian: tarif Pascasarjana/Magister yang diinput manual (Academia belum punya tarif S2) dipertahankan.
             $dihapus = DB::table('tarif_honor')
                 ->where(fn ($q) => $q->whereNull('id_ref_honor')->orWhereNotIn('id_ref_honor', array_keys($baris)))
+                ->whereNot(fn ($q) => $q->whereNull('id_ref_honor')
+                    ->where(fn ($w) => $w->whereRaw('lower(jenis_kelas) like ?', ['%pascasarjana%'])->orWhereRaw('lower(jenis_kelas) like ?', ['%magister%'])))
                 ->delete();
         });
 

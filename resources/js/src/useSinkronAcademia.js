@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import { honorApi } from './honorApi';
+import { konfirmasi } from './Dialog';
 
 // Sinkronisasi distribusi SKS dari Academia untuk semua pegawai ber-id_sdm. Satu permintaan = satu dosen.
 // Periode (smt) dipakai bersama dengan sinkronisasi SISTER; hook ini hanya menjalankan prosesnya.
@@ -12,7 +13,11 @@ export function useSinkronAcademia({ smt, labelSmt, onSelesai } = {}) {
 
   const mulai = async () => {
     if (!smt || berjalan) return;
-    if (!confirm(`Sinkronkan distribusi SKS ${labelSmt || smt} dari Academia untuk semua pegawai yang punya id_sdm di data pegawai? Proses menarik data dari server Academia dan dapat memakan waktu.`)) return;
+    const ya = await konfirmasi(
+      `Sinkronkan distribusi SKS ${labelSmt || smt} dari Academia untuk semua pegawai yang punya id_sdm di data pegawai? Proses menarik data dari server Academia dan dapat memakan waktu.`,
+      { judul: 'Sinkronisasi Academia', tombolYa: 'Ya, Sinkronkan' }
+    );
+    if (!ya) return;
 
     batal.current = false;
     setBerjalan(true);
@@ -42,6 +47,11 @@ export function useSinkronAcademia({ smt, labelSmt, onSelesai } = {}) {
           else if (x.status === 'dilewati') r.dilewati.push({ nama: d.nama, pesan: (x.pesan || []).join('; ') });
           else r.gagal.push({ nama: d.nama, pesan: (x.pesan || []).join('; ') });
         } catch (e) {
+          if (e.status === 401) {
+            setPesanError('Sesi login berakhir. Silakan login ulang, lalu jalankan sinkronisasi lagi.');
+            r.dibatalkan = true;
+            break;
+          }
           r.gagal.push({ nama: d.nama, pesan: e.message });
         }
         // konfigurasi .env salah: semua dosen akan gagal dengan pesan sama, jadi berhenti lebih awal

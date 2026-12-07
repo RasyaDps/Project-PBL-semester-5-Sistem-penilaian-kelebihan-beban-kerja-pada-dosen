@@ -29,20 +29,13 @@ class PegawaiController extends Controller
 
         $query = DB::table('pegawai as p')
             ->leftJoin('akun as a', 'a.nip', '=', 'p.nip')
-            ->leftJoin('dosen_tetap as dt', 'dt.nip', '=', 'p.nip')
-            ->leftJoin('dosen_partime as dp', 'dp.nip', '=', 'p.nip')
             ->select(
                 'p.nip', 'p.id_sdm', 'p.nama_pegawai', 'p.nidn', 'p.nuptk', 'p.nama_status_pegawai', 'p.jenis_sdm',
                 'a.status_akun', 'a.terakhir_login',
-                'dt.nip as tetap_nip',
-                // data dosen_tetap diutamakan; bila kosong (mis. tendik) pakai data hasil tarikan Academia di tabel pegawai
-                DB::raw($this->kolomAcademia() ? 'COALESCE(dt.golongan, p.golongan) as golongan' : 'dt.golongan'),
-                DB::raw($this->kolomAcademia() ? 'COALESCE(dt.jabatan_fungsional, p.jabatan_fungsional) as jabatan_fungsional' : 'dt.jabatan_fungsional'),
-                DB::raw($this->kolomAcademia() ? 'COALESCE(dt.program_studi, p.program_studi) as program_studi' : 'dt.program_studi'),
-                'dt.kelompok_dosen',
-                DB::raw($this->kolomAcademia() ? 'COALESCE(dt.tugas_tambahan, p.jabatan_struktural) as tugas_tambahan' : 'dt.tugas_tambahan'),
-                'dt.tugas_mulai', 'dt.tugas_selesai',
-                'dp.nip as partime_nip'
+                'p.tipe_dosen',
+                'p.golongan', 'p.jabatan_fungsional', 'p.program_studi', 'p.kelompok_dosen',
+                DB::raw('COALESCE(p.tugas_tambahan, p.jabatan_struktural) as tugas_tambahan'),
+                'p.tugas_mulai', 'p.tugas_selesai'
             )
             ->orderBy('p.nama_pegawai');
 
@@ -231,37 +224,27 @@ class PegawaiController extends Controller
         }
     }
 
-    /** tipe 'tetap' -> dosen_tetap, 'partime' -> dosen_partime, kosong -> bukan dosen (keduanya dihapus). */
+    /** Data dosen disimpan di tabel pegawai. tipe 'tetap' | 'partime' | kosong (bukan dosen: data dosen dikosongkan). */
     private function simpanDosen(string $nip, array $d, $now): void
     {
         $tipe = $d['tipe'] ?? null;
-
         if ($tipe === 'tetap') {
-            DB::table('dosen_partime')->where('nip', $nip)->delete();
-            DB::table('dosen_tetap')->upsert(
-                [[
-                    'nip' => $nip,
-                    'golongan' => $d['golongan'] ?? null,
-                    'jabatan_fungsional' => $d['jabatan_fungsional'] ?? null,
-                    'program_studi' => $d['prodi'] ?? null,
-                    'kelompok_dosen' => $d['kelompok'] ?? null,
-                    'tugas_tambahan' => $d['tugas_tambahan'] ?? null,
-                    'tugas_mulai' => $d['tugas_mulai'] ?? null,
-                    'tugas_selesai' => $d['tugas_selesai'] ?? null,
-                    'created_at' => $now,
-                    'updated_at' => $now,
-                ]],
-                ['nip'],
-                ['golongan', 'jabatan_fungsional', 'program_studi', 'kelompok_dosen', 'tugas_tambahan', 'tugas_mulai', 'tugas_selesai', 'updated_at']
-            );
+            $isi = [
+                'tipe_dosen' => 'tetap',
+                'golongan' => $d['golongan'] ?? null,
+                'jabatan_fungsional' => $d['jabatan_fungsional'] ?? null,
+                'program_studi' => $d['prodi'] ?? null,
+                'kelompok_dosen' => $d['kelompok'] ?? null,
+                'tugas_tambahan' => $d['tugas_tambahan'] ?? null,
+                'tugas_mulai' => $d['tugas_mulai'] ?? null,
+                'tugas_selesai' => $d['tugas_selesai'] ?? null,
+            ];
         } elseif ($tipe === 'partime') {
-            DB::table('dosen_tetap')->where('nip', $nip)->delete();
-            // tarif_kontrak & tanggal_expired diisi manual, jadi tidak ditimpa
-            DB::table('dosen_partime')->insertOrIgnore(['nip' => $nip, 'created_at' => $now, 'updated_at' => $now]);
+            $isi = ['tipe_dosen' => 'partime', 'kelompok_dosen' => null, 'tugas_tambahan' => null, 'tugas_mulai' => null, 'tugas_selesai' => null];
         } else {
-            DB::table('dosen_tetap')->where('nip', $nip)->delete();
-            DB::table('dosen_partime')->where('nip', $nip)->delete();
+            $isi = ['tipe_dosen' => null, 'kelompok_dosen' => null, 'tugas_tambahan' => null, 'tugas_mulai' => null, 'tugas_selesai' => null];
         }
+        DB::table('pegawai')->where('nip', $nip)->update($isi + ['updated_at' => $now]);
     }
 
     private function satu(string $nip): ?array
@@ -280,7 +263,7 @@ class PegawaiController extends Controller
     /** Bentuk respons untuk UI. Status: aktif -> "Aktif", dst; pegawai tanpa akun -> "Tanpa akun". */
     private function baris(object $r, $roles): array
     {
-        $tipe = $r->tetap_nip ? 'tetap' : ($r->partime_nip ? 'partime' : null);
+        $tipe = $r->tipe_dosen;
         $jab = $r->jabatan_fungsional;
         $gol = $r->golongan;
 

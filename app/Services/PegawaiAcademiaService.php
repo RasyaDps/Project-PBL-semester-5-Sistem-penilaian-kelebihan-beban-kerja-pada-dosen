@@ -194,44 +194,34 @@ class PegawaiAcademiaService
         ];
     }
 
-    /** dosen_tetap: dibuat/diperbarui bila dosen tetap; dosen part-time yang sudah ada tidak diubah klasifikasinya. */
+    /**
+     * Data dosen di tabel pegawai: kelompok (dari level jabatan struktural), tugas tambahan, dan tipe_dosen.
+     * Dosen part-time yang sudah ditandai tidak diubah klasifikasinya.
+     */
     private function cocokkanDosen(string $nip, array $d, ?string $jenisPeg, $now): array
     {
-        if (DB::table('dosen_partime')->where('nip', $nip)->exists()) {
-            return [];
-        }
-        $tetapAda = DB::table('dosen_tetap')->where('nip', $nip)->first();
-        if (!$tetapAda && !self::jenisTetap($jenisPeg)) {
+        $ada = DB::table('pegawai')->where('nip', $nip)->first();
+        if (!$ada) {
             return [];
         }
         $js = is_array($d['jabatan_struktural'] ?? null) ? $d['jabatan_struktural'] : [];
         $baru = [
-            'golongan' => self::formatGolongan($d['pangkat_golongan']['nama'] ?? null),
-            'jabatan_fungsional' => trim((string) ($d['jabatan_fungsional']['nama'] ?? '')) ?: null,
-            'program_studi' => trim((string) ($d['homebase']['nama'] ?? '')) ?: null,
             'kelompok_dosen' => self::kelompokDari($js['level_struktural'] ?? null),
             'tugas_tambahan' => trim((string) ($js['nama'] ?? '')) ?: null,
         ];
-        if (!$tetapAda) {
-            DB::table('dosen_tetap')->insert($baru + ['created_at' => $now, 'updated_at' => $now]
-                + ['nip' => $nip]);
-
-            return ['dosen tetap ditambahkan (' . $baru['kelompok_dosen'] . ')'];
+        if (($ada->tipe_dosen ?? null) !== 'partime' && (($ada->tipe_dosen ?? null) === 'tetap' || self::jenisTetap($jenisPeg))) {
+            $baru['tipe_dosen'] = 'tetap';
         }
         $out = [];
         $ubah = [];
         foreach ($baru as $k => $v) {
-            // golongan/jabfung/prodi dari Academia yang kosong tidak menghapus data lama; tugas & kelompok mengikuti Academia
-            if ($v === null && !in_array($k, ['tugas_tambahan'], true)) {
-                continue;
-            }
-            if ((string) ($tetapAda->$k ?? '') !== (string) ($v ?? '')) {
-                $out[] = "$k: " . ($tetapAda->$k ?? '-') . ' → ' . ($v ?? '-');
+            if ((string) ($ada->$k ?? '') !== (string) ($v ?? '')) {
+                $out[] = "$k: " . ($ada->$k ?? '-') . ' → ' . ($v ?? '-');
                 $ubah[$k] = $v;
             }
         }
         if ($ubah) {
-            DB::table('dosen_tetap')->where('nip', $nip)->update($ubah + ['updated_at' => $now]);
+            DB::table('pegawai')->where('nip', $nip)->update($ubah + ['updated_at' => $now]);
         }
 
         return $out;

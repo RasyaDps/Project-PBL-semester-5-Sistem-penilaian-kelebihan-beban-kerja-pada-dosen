@@ -110,12 +110,17 @@ class PenentuStatusKelas
             }
             $kunci = self::kunciKelas($r['jenis_kelas']) . '|' . self::norm(self::bersihkanJabatanTarif($r['jabatan_golongan']));
             $indeks[$kunci][(string) (int) $r['honor']] = (int) $r['honor'];
+            if (!empty($r['id_jenis_kelas'])) {
+                // indeks kedua berdasarkan id jenis kelas Academia (lebih tepat daripada nama)
+                $kunciId = 'id:' . self::norm($r['id_jenis_kelas']) . '|' . self::norm(self::bersihkanJabatanTarif($r['jabatan_golongan']));
+                $indeks[$kunciId][(string) (int) $r['honor']] = (int) $r['honor'];
+            }
         }
         return $indeks;
     }
 
     /** @return array [honor|null, catatan|null]. Coba "jabfung golongan" dulu, lalu "jabfung" saja (tarif tanpa golongan). */
-    public static function cariTarif(array $indeks, string $jenisKelas, string $jabfung, ?string $golongan): array
+    public static function cariTarif(array $indeks, string $jenisKelas, string $jabfung, ?string $golongan, ?string $idJenisKelas = null): array
     {
         $pos = strrpos($jenisKelas, ' - ');
         $akhiran = $pos !== false ? substr($jenisKelas, $pos + 3) : $jenisKelas;
@@ -129,6 +134,14 @@ class PenentuStatusKelas
         }
         $jabCoba[] = self::norm($jabfung); // tarif tanpa golongan: cukup jabatan fungsional
 
+        if ($idJenisKelas) {
+            foreach ($jabCoba as $jg) {
+                $honor = $indeks['id:' . self::norm($idJenisKelas) . '|' . $jg] ?? null;
+                if ($honor) {
+                    return count($honor) > 1 ? [null, "tarif ganda (id jenis kelas / $jg)"] : [reset($honor), null];
+                }
+            }
+        }
         foreach ($kelasCoba as $jk) {
             foreach ($jabCoba as $jg) {
                 $honor = $indeks[self::kunciKelas($jk) . '|' . $jg] ?? null;
@@ -141,6 +154,48 @@ class PenentuStatusKelas
             }
         }
         return [null, trim("tarif tidak ditemukan ($jenisKelas; $jabfung " . ($golongan ?: '') . ')')];
+    }
+
+    /** Baris distribusi SKS milik program magister (S2): jurusan "Pascasarjana" atau nama prodi berawalan "Magister". */
+    public static function barisPascasarjana($r): bool
+    {
+        $r = (array) $r;
+        return self::norm($r['nama_jurusan'] ?? '') === 'pascasarjana'
+            || str_starts_with(self::norm($r['nama_program_studi'] ?? ''), 'magister');
+    }
+
+    /**
+     * Cari tarif untuk satu baris distribusi SKS.
+     *  - Pascasarjana: dikenali dari jurusan/prodi (di Academia kelas S2 tercatat sebagai jenis kelas "Reguler"),
+     *    tarifnya dicari pada jenis kelas bernama pascasarjana/magister di tarif_honor.
+     *  - Lainnya (reguler / kerja sama): id_jenis_kelas lebih dulu, lalu nama jenis kelas.
+     */
+    public static function cariTarifDistribusi(array $indeks, $r, string $jabfung, ?string $golongan): array
+    {
+        $r = (array) $r;
+        if (self::barisPascasarjana($r)) {
+            $nama = [];
+            foreach (array_keys($indeks) as $k) {
+                if (str_starts_with($k, 'id:')) {
+                    continue;
+                }
+                $jk = explode('|', $k)[0];
+                if (preg_match('/pascasarjana|magister/', $jk)) {
+                    $nama[$jk] = true;
+                }
+            }
+            $nama = array_keys($nama) ?: [mb_strtolower(self::JENIS_PASCASARJANA)];
+            $terakhir = [null, null];
+            foreach ($nama as $jk) {
+                $terakhir = self::cariTarif($indeks, $jk, $jabfung, $golongan);
+                if ($terakhir[0] !== null) {
+                    return $terakhir;
+                }
+            }
+            return [null, 'tarif pascasarjana tidak ditemukan (' . trim("$jabfung $golongan") . ')' . (str_contains((string) $terakhir[1], 'ganda') ? ' - ' . $terakhir[1] : '')];
+        }
+
+        return self::cariTarif($indeks, (string) (($r['nama_jenis_kelas'] ?? '') ?: 'Reguler'), $jabfung, $golongan, $r['id_jenis_kelas'] ?? null);
     }
 
     /**

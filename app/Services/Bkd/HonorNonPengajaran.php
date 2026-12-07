@@ -16,7 +16,7 @@ use Carbon\Carbon;
  *  - Pembimbing skripsi/TA: tarif penuh x 60% (pembimbing 1) atau x 40% (pembimbing 2), dari urutan dosen di aktivitas.
  *  - Gol IV memakai tarif Gol IV; Gol III dan di bawahnya memakai tarif Gol III (SBM hanya memuat dua).
  *  - Honor hanya dosen tetap. Part-time mengikuti kontrak.
- *  - Seminar proposal (141100): jumlah mahasiswa belum tersedia di data SISTER, jadi ditandai "cek".
+ *  - Seminar proposal (141100): jumlah mahasiswa belum tersedia di data SISTER, jadi dihitung 1 mahasiswa (tarif tetap tampil, ada catatan).
  */
 class HonorNonPengajaran
 {
@@ -135,11 +135,6 @@ class HonorNonPengajaran
             return $o;
         }
         $o['kode_tarif'] = $kode;
-        if ((string) ($b['id_katgiat'] ?? '') === '141100') {
-            $o['catatan_honor'] = 'Jumlah mahasiswa seminar proposal belum tersedia dari SISTER.';
-
-            return $o;
-        }
         $t = $tarif[$kode] ?? null;
         if (!$t) {
             $o['catatan_honor'] = "Tarif $kode belum ada di Master Tarif Non-Pengajaran.";
@@ -182,7 +177,9 @@ class HonorNonPengajaran
         $o['catatan_honor'] = $kode === 'PEMBIMBING_AKADEMIK'
             ? "$jumlah mahasiswa x tarif per mahasiswa per semester, 1 semester."
                 . (!empty($urutan) ? ' Pasangan kelas dipasangkan menurut urutan: jumlah per kelas bisa tertukar, total semester tetap.' : '')
-            : null;
+            : ((string) ($b['id_katgiat'] ?? '') === '141100'
+                ? 'Jumlah mahasiswa seminar proposal belum tersedia dari SISTER: dihitung 1 mahasiswa. Sesuaikan bila lebih.'
+                : null);
         if ($golongan !== null && !preg_match('/\bIV\b|\bIII\b/i', $golongan)) {
             $o['catatan_honor'] = trim(($o['catatan_honor'] ?? '') . ' Golongan di bawah III memakai tarif Gol III.');
         }

@@ -35,7 +35,24 @@ class AcademiaClient
     {
         $prefix = $prefix ?? (string) config('academia.path_prefix');
         $path = rtrim($prefix, '/') . '/' . ltrim($path, '/');
-        $res = $this->http($token)->get($path, $query);
+        // galat sementara di sisi server Academia (500/502/503/504) dicoba ulang beberapa kali dengan jeda bertambah
+        $maks = max(1, (int) config('academia.coba_ulang', 3));
+        for ($i = 1; ; $i++) {
+            try {
+                $res = $this->http($token)->get($path, $query);
+            } catch (\Illuminate\Http\Client\ConnectionException $e) {
+                if ($i >= $maks) {
+                    throw new RuntimeException("Academia GET {$path} tidak dapat dihubungi: " . Str::limit($e->getMessage(), 150));
+                }
+                sleep($i);
+                continue;
+            }
+            if (in_array($res->status(), [500, 502, 503, 504], true) && $i < $maks) {
+                sleep($i);
+                continue;
+            }
+            break;
+        }
 
         if ($res->status() === 404) {
             return [];

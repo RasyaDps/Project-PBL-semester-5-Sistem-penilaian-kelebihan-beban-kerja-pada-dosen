@@ -19,6 +19,8 @@ return [
     'auth_scheme' => env('ACADEMIA_AUTH_SCHEME', 'Bearer'),
     'verify_ssl' => filter_var(env('ACADEMIA_VERIFY_SSL', true), FILTER_VALIDATE_BOOLEAN),
     'timeout' => (int) env('ACADEMIA_TIMEOUT', 30),
+    // jumlah percobaan per permintaan bila Academia membalas 500/502/503/504 atau tidak terjangkau
+    'coba_ulang' => (int) env('ACADEMIA_COBA_ULANG', 3),
     // awalan path semua endpoint (sesuai file YAML Academia)
     'path_prefix' => env('ACADEMIA_PATH_PREFIX', '/academia/public'),
 

@@ -31,13 +31,6 @@ export default function PanelSinkronisasi({ berjalan, progres, hasil, labelSmt, 
             Hasil sinkronisasi {labelSmt} {hasil.dibatalkan && <span className="text-amber-600">(dibatalkan)</span>}
           </div>
           <div className="flex flex-wrap gap-3 text-[13px] font-bold">
-            <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Berhasil: {hasil.ok}</span>
-            <span className="px-3 py-1 rounded-full bg-slate-50 text-slate-600 border border-slate-200">Tanpa kelas: {hasil.kosong}</span>
-            <span className="px-3 py-1 rounded-full bg-amber-50 text-amber-700 border border-amber-200">Dilewati: {hasil.dilewati.length}</span>
-            <span className="px-3 py-1 rounded-full bg-red-50 text-red-600 border border-red-200">Gagal: {hasil.gagal.length}</span>
-          </div>
-          <div className="mt-3 text-[12px] font-bold text-slate-500 uppercase tracking-wide">Non-pengajaran dan penunjang</div>
-          <div className="mt-2 flex flex-wrap gap-3 text-[13px] font-bold">
             <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">Dosen berhasil: {hasil.np.ok}</span>
             <span className="px-3 py-1 rounded-full bg-blue-50 text-blue-700 border border-blue-200">Kegiatan tersimpan: {hasil.np.kegiatan}</span>
             <span className="px-3 py-1 rounded-full bg-slate-50 text-slate-600 border border-slate-200">Tanpa data: {hasil.np.kosong}</span>
@@ -48,7 +41,7 @@ export default function PanelSinkronisasi({ berjalan, progres, hasil, labelSmt, 
               {hasil.tanpaIdSdm} pegawai tidak punya id_sdm di data pegawai, jadi tidak ikut disinkronkan.
             </p>
           )}
-          {(hasil.gagal.length > 0 || hasil.dilewati.length > 0 || hasil.np.gagal.length > 0) && (
+          {hasil.np.gagal.length > 0 && (
             <ul className="mt-4 space-y-1 text-[13px] text-slate-600 max-h-48 overflow-y-auto">
               {hasil.gagal.map((x, i) => (
                 <li key={`g${i}`}>

@@ -198,11 +198,11 @@ class HonorMingguanService
         $nip = $p->nip ?? null;
         $jenis = HonorKelasService::jenisDosen($nip);
 
-        // jabfung & golongan: snapshot semester itu bila ada, lalu data dosen tetap, lalu data pegawai
+        // jabfung & golongan: snapshot semester itu bila ada, lalu data pegawai
         $snap = DB::table('dosen_semester')->where('id_sdm', $idSdm)->where('id_smt', $smt)->first(['jabatan_fungsional', 'golongan']);
-        $dt = $nip ? DB::table('dosen_tetap')->where('nip', $nip)->first(['jabatan_fungsional', 'golongan', 'program_studi']) : null;
-        $jab = ($snap->jabatan_fungsional ?? null) ?: ($dt->jabatan_fungsional ?? null) ?: ($p->jabatan_fungsional ?? null);
-        $gol = ($snap->golongan ?? null) ?: ($dt->golongan ?? null) ?: ($p->golongan ?? null);
+        $jab = ($snap->jabatan_fungsional ?? null) ?: ($p->jabatan_fungsional ?? null);
+        $gol = ($snap->golongan ?? null) ?: ($p->golongan ?? null);
+        $pph = \App\Services\Bkd\PajakHonor::persen($gol, $pph); // PPh 21 menurut golongan; param = tarif cadangan
 
         $indeks = $jenis === 'tetap' ? HonorKelasService::muatTarif() : [];
         $kelas = [];
@@ -210,11 +210,11 @@ class HonorMingguanService
             $tarif = null;
             $catatan = null;
             if ($jenis !== 'tetap') {
-                $catatan = $jenis === 'partime' ? 'dosen part-time: honor mengikuti kontrak' : 'NIP tidak ada di dosen_tetap: honor tidak dihitung';
+                $catatan = $jenis === 'partime' ? 'dosen part-time: honor mengikuti kontrak' : 'NIP tidak ada di data pegawai: honor tidak dihitung';
             } elseif (!$jab) {
                 $catatan = 'jabatan fungsional dosen belum ada';
             } else {
-                [$tarif, $catatan] = PenentuStatusKelas::cariTarif($indeks, (string) ($r->nama_jenis_kelas ?: 'Reguler'), $jab, $gol);
+                [$tarif, $catatan] = PenentuStatusKelas::cariTarifDistribusi($indeks, $r, $jab, $gol);
                 $catatan = $tarif === null ? ($catatan ?: "tarif {$r->nama_jenis_kelas} / $jab belum ada") : null;
             }
             $kelas[] = [
@@ -236,9 +236,9 @@ class HonorMingguanService
             'jumlahMinggu' => 0, 'bruto' => 0, 'pph' => 0, 'netto' => 0, 'honorDihitung' => false, 'adaTarifKosong' => false]];
 
         [$kel, $wajib, $maks] = HonorKelasService::kelompok($idSdm, $nip, $smt);
-        $asumsiTetap = $jenis === 'tetap' && !$dt;
+        $asumsiTetap = $jenis === 'tetap' && !(DB::table('pegawai')->where('id_sdm', $idSdm)->value('tipe_dosen'));
         if ($kel === null && $jenis === 'tetap') {
-            // belum ada kelompok (belum di dosen_tetap): dianggap DS
+            // belum ada kelompok (kelompok_dosen pegawai kosong): dianggap DS
             [$kel, $wajib, $maks] = ['DS', \App\Services\Bkd\PenghitungHonor::SKS_KELOMPOK['DS'][0], \App\Services\Bkd\PenghitungHonor::SKS_KELOMPOK['DS'][1]];
         }
         $kelebihan = array_sum(array_map(fn ($k) => $k['s100'] + $k['s50'] + $k['tdk'], $kelas));
@@ -250,7 +250,7 @@ class HonorMingguanService
         }
 
         return [
-            'homebase' => ($dt->program_studi ?? null) ?: ($p->program_studi ?? null), 'asumsiTetap' => $asumsiTetap, 'kelompok' => $kel, 'sksWajib' => $wajib, 'sksMaks' => $maks, 'sksKelebihan' => $kelebihan,
+            'homebase' => $p->program_studi ?? null, 'asumsiTetap' => $asumsiTetap, 'kelompok' => $kel, 'sksWajib' => $wajib, 'sksMaks' => $maks, 'sksKelebihan' => $kelebihan,
             'statusVerifikasi' => \App\Services\Bkd\LaporanHonor::labelVerifikasi($v->status ?? null),
             'verifikasi' => [
                 'status' => $v->status ?? 'belum',

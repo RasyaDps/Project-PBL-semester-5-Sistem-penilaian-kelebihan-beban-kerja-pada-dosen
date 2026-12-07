@@ -49,6 +49,11 @@ async function request(path, options = {}) {
 
 export const honorApi = {
   // [{ kode: '20261', label: '2026/2027 Ganjil', terkini: true }, ...] terbaru dulu
+  // dashboard: Pimpinan/Keuangan { totalDosen, pengajaran, nonPengajaran, menunggu, terverifikasi, ditolak } dan Super Admin
+  dashboardRingkasan: async (smt) => (await request(`/dashboard/ringkasan?smt=${encodeURIComponent(smt)}`)).data,
+  dashboardAdmin: async () => (await request('/dashboard/admin')).data,
+  // rekap honor per dosen (hanya yang terverifikasi Keuangan): { data, semester, pphPersen }
+  rekapHonor: (smt) => request(`/rekap-honor?smt=${encodeURIComponent(smt)}`),
   semester: async () => (await request('/semester')).data || [],
   // semua pegawai ber-id_sdm: { dosen: [{ nip, idSdm, nama, jenis, kelompok }], tanpaIdSdm }
   dosenSinkron: async () => {
