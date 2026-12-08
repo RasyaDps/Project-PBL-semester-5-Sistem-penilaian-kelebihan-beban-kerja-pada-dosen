@@ -385,6 +385,8 @@ export default function DataVerifikasi() {
                       ? 'Dosen ini bukan dosen tetap: honor tidak dihitung dari kelebihan SKS. Pastikan data sudah benar sebelum menyetujui.'
                       : detail.total.adaTarifKosong
                       ? 'Ada kelas yang tarifnya belum ketemu sehingga honornya belum terhitung. Periksa catatan pada detail minggu sebelum menyetujui.'
+                      : detail.banding && (detail.banding.jumlahBeda > 0 || ['tidak_memenuhi', 'tidak_ada_laporan'].includes(detail.banding.status))
+                      ? 'Status pengajaran berbeda dengan BKD SISTER atau simpulan asesor belum "M". Periksa rincian perbandingan di atas sebelum menyetujui.'
                       : null
                   }
                   ringkasan={tetap ? `Honor bruto yang akan diverifikasi: ${rupiah(detail.total.bruto)}` : null}

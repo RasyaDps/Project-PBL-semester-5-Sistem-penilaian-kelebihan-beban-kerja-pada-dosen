@@ -85,6 +85,8 @@ class HonorMingguan
                     'prodi' => $k['prodi'], 'jurusan' => $k['jurusan'] ?? null, 'sks' => $k['sks'], 'sksWajib' => $k['wm'], 'sks100' => $k['s100'],
                     'sks50' => $k['s50'], 'sksTidakDibayar' => $k['tdk'],
                     'status' => self::status($k), 'tarif' => $k['tarif'], 'honor' => $honor,
+                    'statusSister' => $k['status_sister'] ?? null, 'statusAcademia' => $k['status_academia'] ?? null,
+                    'bandingCatatan' => $k['banding'] ?? null, 'beda' => (bool) ($k['beda'] ?? false),
                     'catatan' => $k['tarif'] === null && $berbayar > 0 ? $k['catatan_tarif'] : null,
                     'sesi' => array_map(fn ($s) => ['tanggal' => substr($s['tanggal'], 0, 10), 'jam' => $s['jam_kuliah'],
                         'ruang' => $s['ruang'], 'metode' => $s['metode'], 'sks' => $s['sks']], $daftarSesi),

@@ -164,7 +164,7 @@ class SinkronController extends Controller
     }
 
     /** POST /api/sinkron/proses-academia {smt, nip} : distribusi SKS satu dosen dari Academia */
-    public function prosesAcademia(Request $request, AcademiaClient $academia): JsonResponse
+    public function prosesAcademia(Request $request, AcademiaClient $academia, SisterClient $sister): JsonResponse
     {
         $d = $request->validate(['smt' => 'required|string', 'nip' => 'required|string']);
         if (!SemesterHelper::valid($d['smt']) || strcmp($d['smt'], (string) config('sister.honor.semester_awal', '20211')) < 0
@@ -184,6 +184,11 @@ class SinkronController extends Controller
         $hasil = (new DistribusiSksService($academia))->proses($pegawai->id_sdm, $d['smt'], $pegawai->nip);
         $pesan = $hasil['pesan'];
         $sesi = 0;
+        // pembanding: BKD akhir SISTER (simpulan asesor + status per mata kuliah). Gagal tidak membatalkan sinkronisasi.
+        if ($hasil['status'] === 'ok' && config('honor.banding_sister', true)) {
+            $b = (new \App\Services\Bkd\BkdSisterService($sister))->proses($pegawai->id_sdm, $d['smt']);
+            $pesan = array_merge($pesan, $b['pesan']);
+        }
         // tahap lanjutan: kelas kuliah + jadwal pertemuan (dasar honor per minggu)
         if ($hasil['status'] === 'ok') {
             $m = (new HonorMingguanService($academia))->proses($pegawai->id_sdm, $d['smt'], $pegawai->nip);

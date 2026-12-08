@@ -17,6 +17,13 @@ return [
     // bila tarif ternyata sudah per SKS per semester.
     'kalikan_tatap_muka' => filter_var(env('HONOR_KALIKAN_TATAP_MUKA', true), FILTER_VALIDATE_BOOLEAN),
 
+    // Bandingkan status kelas dengan BKD akhir SISTER (SISTER menang). Matikan: HONOR_BANDING_SISTER=false
+    'banding_sister' => filter_var(env('HONOR_BANDING_SISTER', true), FILTER_VALIDATE_BOOLEAN),
+
+    // true = honor pengajaran DITAHAN bila simpulan asesor BKD bukan "M" atau laporan akhir tidak ada.
+    // false (bawaan) = tetap dihitung dari Academia, hanya diberi peringatan.
+    'tahan_bila_bkd_belum_m' => filter_var(env('HONOR_TAHAN_BILA_BKD_BELUM_M', false), FILTER_VALIDATE_BOOLEAN),
+
     // Semester paling awal yang boleh disinkronkan (2021 Ganjil)
     'semester_awal' => env('HONOR_SEMESTER_AWAL', '20211'),
 ];

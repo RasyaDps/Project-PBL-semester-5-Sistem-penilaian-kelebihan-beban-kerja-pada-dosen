@@ -226,6 +226,15 @@ class HonorMingguanService
                 'catatan_tarif' => $catatan,
             ];
         }
+        // BKD akhir SISTER sebagai acuan status (SISTER menang bila berbeda dari Academia)
+        $banding = ['status' => 'nonaktif', 'simpulan' => null, 'jumlahBeda' => 0, 'pesan' => [], 'daftarBeda' => []];
+        if (config('honor.banding_sister', true)) {
+            [$lapSister, $ajarSister] = \App\Services\Bkd\BandingSister::muat($idSdm, $smt);
+            [$kelas, $banding] = \App\Services\Bkd\BandingSister::terapkan(
+                $kelas, $lapSister, $ajarSister, $indeks ?: null, fn () => [$jab, $gol],
+                (bool) config('honor.tahan_bila_bkd_belum_m', false)
+            );
+        }
         $sesi = array_map(fn ($s) => (array) $s, DB::table('academia_sesi')->where('id_sdm', $idSdm)->where('id_smt', $smt)->get()->all());
         foreach ($sesi as &$s) {
             $s['kunci'] = $s['kunci_kelas'];
@@ -260,7 +269,7 @@ class HonorMingguanService
             ],
             'nip' => $nip, 'idSdm' => $idSdm, 'nama' => $p->nama_pegawai ?? $idSdm, 'jenis' => $jenis,
             'jabatanFungsional' => $jab, 'golongan' => $gol, 'tanggalMulai' => $mulai, 'pphPersen' => $pph,
-            'jumlahKelas' => count($kelas), 'adaSesi' => (bool) $sesi,
+            'jumlahKelas' => count($kelas), 'adaSesi' => (bool) $sesi, 'banding' => $banding,
         ] + $hasil;
     }
 }

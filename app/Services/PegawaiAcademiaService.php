@@ -37,6 +37,81 @@ class PegawaiAcademiaService
         return $out;
     }
 
+    /** Seluruh daftar pegawai Academia (id_sdm, nip, nama), di-cache 15 menit supaya pencarian cepat. */
+    public function semua(): array
+    {
+        return \Illuminate\Support\Facades\Cache::remember('academia.pegawai.daftar', 900, function () {
+            $out = [];
+            $maks = (int) config('academia.pegawai_halaman_maks', 14) + 6;
+            for ($p = 1; $p <= $maks; $p++) {
+                $h = $this->halaman($p);
+                if (!$h) {
+                    break;
+                }
+                $out = array_merge($out, $h);
+            }
+
+            return $out;
+        });
+    }
+
+    /**
+     * Cari pegawai di Academia lewat NIP (persis) dan/atau nama (mengandung semua kata), maksimal 8 hasil,
+     * lengkap dengan detail untuk mengisi formulir pengguna.
+     */
+    public function cari(?string $nama, ?string $nip): array
+    {
+        $nama = mb_strtolower(trim((string) $nama));
+        $nip = trim((string) $nip);
+        if ($nama === '' && $nip === '') {
+            throw new \InvalidArgumentException('Isi nama atau NIP terlebih dahulu.');
+        }
+        $kata = array_filter(preg_split('/\s+/', $nama));
+        $cocok = [];
+        foreach ($this->semua() as $r) {
+            if ($nip !== '' && $r['nip'] === $nip) {
+                $cocok[] = $r;
+            } elseif ($nip === '' && $kata) {
+                $n = mb_strtolower($r['nama']);
+                $semua = true;
+                foreach ($kata as $k) {
+                    if (!str_contains($n, $k)) {
+                        $semua = false;
+                        break;
+                    }
+                }
+                if ($semua) {
+                    $cocok[] = $r;
+                }
+            }
+            if (count($cocok) >= 8) {
+                break;
+            }
+        }
+        $terdaftar = DB::table('pegawai')->whereIn('nip', array_column($cocok, 'nip'))->pluck('nip')->all();
+        $hasil = [];
+        foreach ($cocok as $r) {
+            $d = $this->detail($r['idSdm']) ?: [];
+            $js = is_array($d['jabatan_struktural'] ?? null) ? $d['jabatan_struktural'] : [];
+            $jenisPeg = trim((string) ($d['jenis_pegawai'] ?? '')) ?: null;
+            $hasil[] = [
+                'id_sdm' => $r['idSdm'], 'nip' => $r['nip'], 'nama' => $d['nama'] ?? $r['nama'],
+                'nidn' => trim((string) ($d['nidn'] ?? '')) ?: null, 'nuptk' => trim((string) ($d['nuptk'] ?? '')) ?: null,
+                'status_pegawai' => $jenisPeg,
+                'jenis_sdm' => trim((string) ($d['kategori_pegawai'] ?? '')) ?: null,
+                'tipe' => self::jenisTetap($jenisPeg) ? 'tetap' : '',
+                'jabatan_fungsional' => trim((string) ($d['jabatan_fungsional']['nama'] ?? '')) ?: null,
+                'golongan' => self::formatGolongan($d['pangkat_golongan']['nama'] ?? null),
+                'program_studi' => trim((string) ($d['homebase']['nama'] ?? '')) ?: null,
+                'tugas_tambahan' => trim((string) ($js['nama'] ?? '')) ?: null,
+                'kelompok' => self::kelompokDari($js['level_struktural'] ?? null),
+                'sudah_terdaftar' => in_array($r['nip'], $terdaftar, true),
+            ];
+        }
+
+        return $hasil;
+    }
+
     /** Detail satu pegawai (isi kunci "data"), atau null bila tidak ditemukan. */
     public function detail(string $idSdm): ?array
     {

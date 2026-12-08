@@ -82,4 +82,6 @@ Route::get('perdir-riwayat', [PerdirController::class, 'riwayatSemua']);
 Route::post('perdir', [PerdirController::class, 'store']);
 Route::post('perdir/{id}', [PerdirController::class, 'update']);
 Route::delete('perdir/{id}', [PerdirController::class, 'destroy']);
+
+Route::post('pegawai/cari-academia', [PegawaiController::class, 'cariAcademia']);
 });

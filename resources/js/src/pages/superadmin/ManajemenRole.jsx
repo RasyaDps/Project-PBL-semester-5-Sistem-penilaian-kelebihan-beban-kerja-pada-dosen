@@ -346,7 +346,7 @@ export default function ManajemenRole() {
     }
   };
 
-  // Tarik profil dosen dari SISTER memakai nama dan/atau NIP yang sudah diketik
+  // Tarik profil pegawai dari Academia memakai nama dan/atau NIP yang sudah diketik
   const tarikDariSister = async () => {
     setSisterError('');
     setSisterHasil(null);
@@ -356,8 +356,8 @@ export default function ManajemenRole() {
     }
     setSisterLoading(true);
     try {
-      const hasil = await pegawaiApi.cariSister({ nama: formData.nama, nip: formData.nip });
-      if (hasil.length === 1 && !hasil[0].sudah_terdaftar) {
+      const hasil = await pegawaiApi.cariAcademia({ nama: formData.nama, nip: formData.nip });
+      if (hasil.length === 1 && (editData || !hasil[0].sudah_terdaftar)) {
         pilihSister(hasil[0]);
       } else {
         setSisterHasil(hasil);
@@ -373,21 +373,13 @@ export default function ManajemenRole() {
     setFormData((prev) => ({
       ...prev,
       nama: d.nama || prev.nama,
-      nip: d.nip || prev.nip,
-      nidn: d.nidn || '',
+      nip: editData ? prev.nip : d.nip || prev.nip,
+      nidn: d.nidn || prev.nidn,
       idSdm: d.id_sdm || '',
-      nuptk: d.nuptk || '',
+      nuptk: d.nuptk || prev.nuptk,
       statusPegawai: d.status_pegawai || '',
       jenisSdm: d.jenis_sdm || '',
-      tipe: tipeDariStatus(d.status_pegawai),
-      jafung: d.jafung_label || '',
-      jabatanFungsional: d.jabatan_fungsional || '',
-      golongan: d.golongan || '',
-      tugasTambahan: d.tugas_tambahan || '',
-      tugasMulai: d.tugas_mulai || '',
-      tugasSelesai: d.tugas_selesai || '',
-      kelompok: d.kelompok_usulan || '',
-      kelompokUsulan: d.kelompok_usulan || '',
+      tipe: d.tipe || prev.tipe,
     }));
     setSisterHasil(null);
   };
@@ -418,14 +410,6 @@ export default function ManajemenRole() {
       status_pegawai: formData.statusPegawai,
       jenis_sdm: formData.jenisSdm,
       tipe: formData.tipe,
-      prodi: formData.prodi,
-      jabatan_fungsional: formData.jabatanFungsional,
-      golongan: formData.golongan,
-      tugas_tambahan: formData.tugasTambahan,
-      tugas_mulai: formData.tugasMulai,
-      tugas_selesai: formData.tugasSelesai,
-      kelompok: formData.kelompok,
-      password: formData.password,
       status: formData.status,
       roles: formData.roles,
     };
@@ -780,12 +764,14 @@ export default function ManajemenRole() {
                 </div>
               </div>
 
-              {/* Tarik data dosen dari SISTER (kunci: nama dan/atau NIP) */}
-              {!editData && (
+              {/* Tarik data dosen dari Academia (kunci: nama dan/atau NIP) */}
+              {(
                 <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4">
                   <div className="flex items-center justify-between gap-4">
                     <p className="text-[13px] text-slate-600 font-medium">
-                      Isi nama dan/atau NIP di atas, lalu tarik data dosen dari SISTER.
+                      {editData
+                        ? 'Perbarui data pegawai ini dari Academia (jabatan, golongan, prodi, kelompok, dan tugas tambahan ikut diperbarui saat disimpan).'
+                        : 'Isi nama dan/atau NIP di atas, lalu tarik data dosen dari Academia. Jabatan, golongan, prodi, dan kelompok terisi otomatis saat disimpan.'}
                     </p>
                     <button
                       type="button"
@@ -794,12 +780,12 @@ export default function ManajemenRole() {
                       className="shrink-0 px-4 py-2 bg-[#1687F5] hover:bg-blue-600 disabled:opacity-60 text-white font-bold rounded-lg text-[13px] flex items-center gap-2 transition-all"
                     >
                       <i className={`fa-solid ${sisterLoading ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down'}`}></i>
-                      Tarik dari SISTER
+                      Tarik dari Academia
                     </button>
                   </div>
                   {sisterError && <p className="mt-2 text-[12px] text-red-500 font-bold">{sisterError}</p>}
                   {sisterHasil && sisterHasil.length === 0 && (
-                    <p className="mt-2 text-[12px] text-slate-500 font-medium">Dosen tidak ditemukan di SISTER.</p>
+                    <p className="mt-2 text-[12px] text-slate-500 font-medium">Pegawai tidak ditemukan di Academia.</p>
                   )}
                   {sisterHasil && sisterHasil.length > 0 && (
                     <ul className="mt-3 divide-y divide-slate-100 bg-white border border-slate-200 rounded-lg overflow-hidden">
@@ -807,7 +793,7 @@ export default function ManajemenRole() {
                         <li key={i}>
                           <button
                             type="button"
-                            disabled={d.sudah_terdaftar}
+                            disabled={d.sudah_terdaftar && !editData}
                             onClick={() => pilihSister(d)}
                             className="w-full text-left px-4 py-2.5 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
                           >
@@ -823,99 +809,6 @@ export default function ManajemenRole() {
                   )}
                 </div>
               )}
-
-              {/* Program Studi & Jafung/Pangkat (Searchable Dropdown) */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <SearchableDropdown
-                  label="Program Studi"
-                  placeholder="Pilih Program Studi"
-                  options={prodiOptions}
-                  value={formData.prodi}
-                  onChange={(val) => setFormData({ ...formData, prodi: val })}
-                />
-
-                <SearchableDropdown
-                  label="Jafung / Pangkat"
-                  placeholder="Pilih Jafung / Pangkat"
-                  options={
-                    !formData.jafung || jafungOptions.includes(formData.jafung)
-                      ? jafungOptions
-                      : [formData.jafung, ...jafungOptions]
-                  }
-                  value={formData.jafung}
-                  onChange={(val) => setFormData({ ...formData, jafung: val, ...pecahJafung(val) })}
-                />
-              </div>
-
-              {/* Tugas Tambahan (Searchable Dropdown) & Password */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <SearchableDropdown
-                  label="Tugas Tambahan"
-                  placeholder="Pilih Tugas Tambahan"
-                  options={
-                    !formData.tugasTambahan || tugasTambahanOptions.includes(formData.tugasTambahan)
-                      ? tugasTambahanOptions
-                      : [formData.tugasTambahan, ...tugasTambahanOptions]
-                  }
-                  value={formData.tugasTambahan}
-                  onChange={(val) => setFormData({ ...formData, tugasTambahan: val })}
-                />
-
-                <div>
-                  <label className="block text-[14px] font-bold text-slate-900 mb-2">Password</label>
-                  <input
-                    type="password"
-                    value={formData.password}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    minLength={8}
-                    placeholder={editData ? "Kosongkan jika tidak diubah" : "Kosongkan = tanpa password (login SSO)"}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-[14px] text-slate-800 focus:outline-none focus:border-[#1687F5] transition-all placeholder:text-slate-400 font-medium"
-                  />
-                </div>
-              </div>
-
-              {/* Kelompok Dosen & periode tugas tambahan */}
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                <div>
-                  <label className="block text-[14px] font-bold text-slate-900 mb-2">Kelompok Dosen</label>
-                  <select
-                    value={formData.kelompok}
-                    onChange={(e) => setFormData({ ...formData, kelompok: e.target.value })}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-[14px] font-medium text-slate-800 focus:outline-none focus:border-[#1687F5] transition-all cursor-pointer"
-                  >
-                    <option value="">Belum ditentukan</option>
-                    {KELOMPOK_OPTIONS.map((k) => (
-                      <option key={k} value={k}>
-                        {k}
-                      </option>
-                    ))}
-                  </select>
-                  {formData.kelompokUsulan && (
-                    <p className="text-[11px] text-slate-500 mt-1">Usulan sistem: {formData.kelompokUsulan}</p>
-                  )}
-                </div>
-                <div>
-                  <label className="block text-[14px] font-bold text-slate-900 mb-2">Tugas Mulai</label>
-                  <input
-                    type="date"
-                    value={formData.tugasMulai || ''}
-                    onChange={(e) => setFormData({ ...formData, tugasMulai: e.target.value })}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-[14px] text-slate-800 focus:outline-none focus:border-[#1687F5] transition-all font-medium"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[14px] font-bold text-slate-900 mb-2">Tugas Selesai</label>
-                  <input
-                    type="date"
-                    value={formData.tugasSelesai || ''}
-                    onChange={(e) => setFormData({ ...formData, tugasSelesai: e.target.value })}
-                    className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-[14px] text-slate-800 focus:outline-none focus:border-[#1687F5] transition-all font-medium"
-                  />
-                  {formData.tugasTambahan && selesaiLewat && (
-                    <p className="text-[11px] text-amber-600 font-bold mt-1">Tugas ini sudah selesai.</p>
-                  )}
-                </div>
-              </div>
 
               {/* Hak Akses Cards */}
               <div>
@@ -985,7 +878,7 @@ export default function ManajemenRole() {
                     </div>
                   </div>
                   {formData.statusPegawai && (
-                    <p className="text-[11px] text-slate-500 mt-1">Status di SISTER: {formData.statusPegawai}</p>
+                    <p className="text-[11px] text-slate-500 mt-1">Status di Academia: {formData.statusPegawai}</p>
                   )}
                 </div>
               </div>

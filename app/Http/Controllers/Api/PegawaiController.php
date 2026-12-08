@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\PegawaiAcademiaService;
 use App\Services\PegawaiSisterService;
 use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
@@ -92,6 +93,34 @@ class PegawaiController extends Controller
         return response()->json(['data' => $hasil]);
     }
 
+    /** POST /api/pegawai/cari-academia {nama?, nip?} : cari pegawai di Academia untuk mengisi formulir */
+    public function cariAcademia(Request $request, PegawaiAcademiaService $academia): JsonResponse
+    {
+        $request->validate(['nama' => 'nullable|string|max:255', 'nip' => 'nullable|string|max:50']);
+        try {
+            return response()->json(['data' => $academia->cari($request->input('nama'), $request->input('nip'))]);
+        } catch (InvalidArgumentException $e) {
+            return response()->json(['message' => $e->getMessage()], 422);
+        } catch (\Throwable $e) {
+            return response()->json(['message' => 'Academia tidak dapat dihubungi: ' . $e->getMessage()], 502);
+        }
+    }
+
+    /** Lengkapi data dosen (jabatan, golongan, prodi, kelompok, tugas) dari Academia bila id_sdm diketahui. Gagal tidak membatalkan simpan. */
+    private function lengkapiDariAcademia(?string $idSdm): ?string
+    {
+        if (!$idSdm) {
+            return null;
+        }
+        try {
+            $h = app(PegawaiAcademiaService::class)->proses($idSdm);
+
+            return $h['hasil'] === 'gagal' ? 'Data tersimpan, tetapi data dari Academia belum terisi: ' . $h['pesan'] : null;
+        } catch (\Throwable $e) {
+            return 'Data tersimpan, tetapi data dari Academia belum terisi: ' . $e->getMessage();
+        }
+    }
+
     /** POST /api/pegawai */
     public function store(Request $request): JsonResponse
     {
@@ -122,7 +151,9 @@ class PegawaiController extends Controller
             $this->simpanDosen($d['nip'], $d, $now);
         });
 
-        return response()->json(['message' => 'Pengguna berhasil ditambahkan.', 'data' => $this->satu($d['nip'])], 201);
+        $catatan = $this->lengkapiDariAcademia($d['id_sdm'] ?? null);
+
+        return response()->json(['message' => 'Pengguna berhasil ditambahkan.' . ($catatan ? " $catatan" : ''), 'data' => $this->satu($d['nip'])], 201);
     }
 
     /** PUT /api/pegawai/{nip} */
@@ -165,7 +196,9 @@ class PegawaiController extends Controller
             $this->simpanDosen($nip, $d, $now);
         });
 
-        return response()->json(['message' => 'Data pengguna berhasil diperbarui.', 'data' => $this->satu($nip)]);
+        $catatan = $this->lengkapiDariAcademia($d['id_sdm'] ?? DB::table('pegawai')->where('nip', $nip)->value('id_sdm'));
+
+        return response()->json(['message' => 'Data pengguna berhasil diperbarui.' . ($catatan ? " $catatan" : ''), 'data' => $this->satu($nip)]);
     }
 
     /** DELETE /api/pegawai/{nip}  (akun, role, dan data dosen ikut terhapus lewat cascade) */
@@ -224,27 +257,18 @@ class PegawaiController extends Controller
         }
     }
 
-    /** Data dosen disimpan di tabel pegawai. tipe 'tetap' | 'partime' | kosong (bukan dosen: data dosen dikosongkan). */
+    /**
+     * Jenis dosen (tipe_dosen) di tabel pegawai. Jabatan, golongan, prodi, kelompok, dan tugas tambahan
+     * tidak diisi dari formulir: semuanya datang dari Academia (lengkapiDariAcademia), jadi tidak ditimpa di sini.
+     */
     private function simpanDosen(string $nip, array $d, $now): void
     {
         $tipe = $d['tipe'] ?? null;
-        if ($tipe === 'tetap') {
-            $isi = [
-                'tipe_dosen' => 'tetap',
-                'golongan' => $d['golongan'] ?? null,
-                'jabatan_fungsional' => $d['jabatan_fungsional'] ?? null,
-                'program_studi' => $d['prodi'] ?? null,
-                'kelompok_dosen' => $d['kelompok'] ?? null,
-                'tugas_tambahan' => $d['tugas_tambahan'] ?? null,
-                'tugas_mulai' => $d['tugas_mulai'] ?? null,
-                'tugas_selesai' => $d['tugas_selesai'] ?? null,
-            ];
-        } elseif ($tipe === 'partime') {
-            $isi = ['tipe_dosen' => 'partime', 'kelompok_dosen' => null, 'tugas_tambahan' => null, 'tugas_mulai' => null, 'tugas_selesai' => null];
-        } else {
-            $isi = ['tipe_dosen' => null, 'kelompok_dosen' => null, 'tugas_tambahan' => null, 'tugas_mulai' => null, 'tugas_selesai' => null];
+        $isi = ['tipe_dosen' => in_array($tipe, ['tetap', 'partime'], true) ? $tipe : null, 'updated_at' => $now];
+        if (!$isi['tipe_dosen']) {
+            $isi += ['kelompok_dosen' => null];
         }
-        DB::table('pegawai')->where('nip', $nip)->update($isi + ['updated_at' => $now]);
+        DB::table('pegawai')->where('nip', $nip)->update($isi);
     }
 
     private function satu(string $nip): ?array

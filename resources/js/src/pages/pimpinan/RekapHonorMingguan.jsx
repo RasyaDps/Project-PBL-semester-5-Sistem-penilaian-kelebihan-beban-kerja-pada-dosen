@@ -95,6 +95,31 @@ export default function RekapHonorMingguan({ idSdm, smt, saya = false, dataAwal 
             {data.jenis === 'partime' ? 'Dosen part-time: honor mengikuti kontrak, tidak dihitung di sini.' : 'NIP belum terdaftar sebagai dosen tetap: honor tidak dihitung.'}
           </p>
         )}
+        {data.banding && data.banding.status !== 'nonaktif' && (
+          <div className="mt-2 text-[13px] font-medium">
+            {data.banding.status === 'belum_ditarik' && (
+              <p className="text-slate-500">Status belum dibandingkan dengan BKD SISTER (data BKD belum ditarik; jalankan sinkronisasi pengajaran).</p>
+            )}
+            {(data.banding.pesan || []).map((p, i) => (
+              <p key={i} className="text-amber-700">{p}</p>
+            ))}
+            {data.banding.status === 'memenuhi' && data.banding.jumlahBeda === 0 && (
+              <p className="text-green-700">Status kelas sama dengan BKD SISTER (simpulan asesor: M).</p>
+            )}
+            {data.banding.jumlahBeda > 0 && (
+              <div className="mt-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800">
+                <div className="font-bold">{data.banding.jumlahBeda} kelas berbeda dengan BKD SISTER (SISTER yang dipakai)</div>
+                <ul className="mt-1 list-disc pl-5 text-[12.5px]">
+                  {data.banding.daftarBeda.map((b, i) => (
+                    <li key={i}>
+                      {b.mataKuliah} ({b.kelas || '-'}): SISTER {b.sister || '-'}, Academia {b.academia || '-'}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+        )}
         {t.adaTarifKosong && data.jenis === 'tetap' && (
           <p className="mt-2 text-[13px] text-amber-700 font-medium">Ada kelas yang tarifnya belum ketemu; honornya belum ikut dijumlahkan (lihat catatan di detail minggu).</p>
         )}
@@ -138,7 +163,7 @@ export default function RekapHonorMingguan({ idSdm, smt, saya = false, dataAwal 
                   <td className="px-6 py-4 text-center">
                     <button type="button" onClick={() => setPilih(m)}
                       className="px-4 py-2 rounded-lg border border-slate-300 font-bold hover:bg-slate-50">
-                      Lihat Honor
+                      Lihat Detail
                     </button>
                   </td>
                 </tr>
@@ -189,12 +214,17 @@ export default function RekapHonorMingguan({ idSdm, smt, saya = false, dataAwal 
                       </td>
                       <td className="px-5 py-4">{k.kelas}</td>
                       <td className="px-5 py-4">{sks(k.sks)}</td>
-                      <td className="px-5 py-4"><Lencana teks={k.status} /></td>
+                      <td className="px-5 py-4">
+                        <Lencana teks={k.status} />
+                        {k.statusSister && (
+                          <div className={`mt-1 text-[12px] font-bold ${k.beda ? 'text-amber-700' : 'text-slate-500'}`}>
+                            SISTER: {k.statusSister}{k.beda && k.statusAcademia ? ` (Academia: ${k.statusAcademia})` : ''}
+                          </div>
+                        )}
+                        {k.bandingCatatan && <div className="mt-1 text-[11.5px] text-amber-700 max-w-[220px]">{k.bandingCatatan}</div>}
+                      </td>
                       <td className="px-5 py-4 text-[13px] whitespace-nowrap">
-                        wajib : {sks(k.sksWajib)} 
-                        <br /> 100%  : {sks(k.sks100)} 
-                        <br />50%   : {sks(k.sks50)} 
-                      <br />tdk dibayar : {sks(k.sksTidakDibayar)}
+                        wajib {sks(k.sksWajib)} · 100% {sks(k.sks100)} · 50% {sks(k.sks50)} · tdk dibayar {sks(k.sksTidakDibayar)}
                       </td>
                       <td className="px-5 py-4 whitespace-nowrap">{rp(k.tarif)}</td>
                       <td className="px-5 py-4 whitespace-nowrap">

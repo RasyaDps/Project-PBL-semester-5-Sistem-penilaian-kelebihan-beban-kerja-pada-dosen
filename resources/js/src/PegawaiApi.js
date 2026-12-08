@@ -53,6 +53,8 @@ export const pegawaiApi = {
   role: async () => (await request('/roles')).data,
   cariSister: async ({ nama, nip }) =>
     (await request('/pegawai/cari-sister', { method: 'POST', body: JSON.stringify({ nama, nip }) })).data,
+  cariAcademia: async ({ nama, nip }) =>
+    (await request('/pegawai/cari-academia', { method: 'POST', body: JSON.stringify({ nama, nip }) })).data,
   tambah: (payload) => request('/pegawai', { method: 'POST', body: JSON.stringify(payload) }),
   ubah: (nip, payload) =>
     request(`/pegawai/${encodeURIComponent(nip)}`, { method: 'PUT', body: JSON.stringify(payload) }),
