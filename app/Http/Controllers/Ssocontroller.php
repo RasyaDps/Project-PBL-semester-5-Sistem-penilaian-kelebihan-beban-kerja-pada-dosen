@@ -7,6 +7,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
@@ -33,12 +34,16 @@ class SsoController extends Controller
 
             return $this->gagal('Server SSO tidak dapat dihubungi. Pastikan terhubung ke jaringan kampus.');
         }
-        $state = Str::random(40);
         $nonce = Str::random(40);
         // PKCE (S256): wajib di PNJ ID seperti pada contoh resmi pnj-id-example
         $verifier = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
         $tantangan = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
-        $request->session()->put('sso', ['state' => $state, 'nonce' => $nonce, 'verifier' => $verifier]);
+        // Tanpa bergantung pada sesi (sesi file bisa saling menimpa saat ada request paralel):
+        // nonce + verifier dibawa di dalam state yang DIENKRIPSI, dan state diikat ke browser lewat cookie pendek "sso_bind".
+        $ikat = Str::random(40);
+        $state = Crypt::encryptString(json_encode([
+            'b' => hash('sha256', $ikat), 'n' => $nonce, 'v' => $verifier, 't' => time(),
+        ]));
 
         $query = http_build_query([
             'response_type' => 'code',
@@ -51,18 +56,23 @@ class SsoController extends Controller
             'code_challenge_method' => 'S256',
         ]);
 
-        return redirect()->away($ep['authorize'] . (str_contains($ep['authorize'], '?') ? '&' : '?') . $query);
+        return redirect()->away($ep['authorize'] . (str_contains($ep['authorize'], '?') ? '&' : '?') . $query)
+            ->withCookie(cookie('sso_bind', $ikat, 15, '/', null, $request->isSecure(), true, false, 'lax'));
     }
 
     public function callback(Request $request): RedirectResponse
     {
-
-    
-        $simpan = $request->session()->pull('sso');
+        $stateKembali = (string) $request->query('state', '');
+        $simpan = $this->bacaState($request, $stateKembali);
+        Log::info('SSO callback', [
+            'punya_cookie_sesi' => $request->hasCookie(config('session.cookie')),
+            'punya_cookie_ikat' => $request->hasCookie('sso_bind'),
+            'state_cocok' => (bool) $simpan,
+        ]);
         if ($request->query('error')) {
             return $this->gagal('SSO menolak permintaan: ' . $request->query('error_description', $request->query('error')));
         }
-        if (!$simpan || !hash_equals((string) $simpan['state'], (string) $request->query('state', ''))) {
+        if (!$simpan) {
             return $this->gagal('Sesi login SSO tidak valid atau kedaluwarsa. Silakan ulangi dari halaman login.');
         }
         $kode = (string) $request->query('code', '');
@@ -99,9 +109,30 @@ class SsoController extends Controller
 
         Auth::guard('akun')->login($akun);
         $request->session()->regenerate();
+        $request->session()->put('login_sso', true); // supaya logout juga mengakhiri sesi CAS
         DB::table('akun')->where('nip', $akun->nip)->update(['terakhir_login' => now()]);
 
         return redirect('/login?sso=ok');
+    }
+
+    /** Membuka state terenkripsi dan memastikannya milik browser ini (cookie sso_bind) serta belum kedaluwarsa (15 menit). */
+    private function bacaState(Request $request, string $state): ?array
+    {
+        if ($state === '') {
+            return null;
+        }
+        try {
+            $d = json_decode(Crypt::decryptString($state), true);
+        } catch (\Throwable $e) {
+            return null;
+        }
+        $ikat = (string) $request->cookie('sso_bind', '');
+        if (!is_array($d) || $ikat === '' || !hash_equals((string) ($d['b'] ?? ''), hash('sha256', $ikat))
+            || (time() - (int) ($d['t'] ?? 0)) > 900) {
+            return null;
+        }
+
+        return ['state' => $state, 'nonce' => (string) $d['n'], 'verifier' => (string) $d['v']];
     }
 
     // ------------------------------------------------------------------ bagian dalam

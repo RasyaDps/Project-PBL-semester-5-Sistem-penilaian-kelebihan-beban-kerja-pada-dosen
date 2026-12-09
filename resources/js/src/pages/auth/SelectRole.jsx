@@ -57,9 +57,13 @@ export default function SelectRole() {
   };
 
   const keluar = async () => {
-    await authApi.logout();
+    const urlCas = await authApi.logout();
     hapusSesi();
-    navigate('/login', { replace: true });
+    if (urlCas) {
+      window.location.href = urlCas; // akhiri sesi CAS, lalu CAS kembali ke halaman login
+      return;
+    }
+    navigate('/landing', { replace: true });
   };
 
   return (

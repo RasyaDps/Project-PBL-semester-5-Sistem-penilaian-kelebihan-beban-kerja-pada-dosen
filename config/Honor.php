@@ -20,6 +20,11 @@ return [
     // Bandingkan status kelas dengan BKD akhir SISTER (SISTER menang). Matikan: HONOR_BANDING_SISTER=false
     'banding_sister' => filter_var(env('HONOR_BANDING_SISTER', true), FILTER_VALIDATE_BOOLEAN),
 
+    // Sumber status Selesai/Beban lebih untuk menghitung honor pengajaran:
+    //   'academia' (bawaan) = angka distribusi SKS Academia; SISTER hanya ditampilkan sebagai pembanding.
+    //   'sister'            = bila berbeda, status SISTER yang dipakai (kelebihan dinolkan bila SISTER "Selesai").
+    'status_sumber' => env('HONOR_STATUS_SUMBER', 'academia'),
+
     // true = honor pengajaran DITAHAN bila simpulan asesor BKD bukan "M" atau laporan akhir tidak ada.
     // false (bawaan) = tetap dihitung dari Academia, hanya diberi peringatan.
     'tahan_bila_bkd_belum_m' => filter_var(env('HONOR_TAHAN_BILA_BKD_BELUM_M', false), FILTER_VALIDATE_BOOLEAN),

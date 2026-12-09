@@ -58,11 +58,18 @@ class AuthController extends Controller
     /** POST /api/auth/logout : mengakhiri sesi */
     public function logout(Request $request): JsonResponse
     {
+        $viaSso = (bool) $request->session()->get('login_sso', false);
         Auth::guard('akun')->logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return response()->json(['message' => 'Berhasil keluar.']);
+        // login lewat SSO: browser diarahkan ke logout CAS supaya sesi CAS ikut berakhir (jika tidak, tombol SSO langsung masuk lagi)
+        $casUrl = null;
+        if ($viaSso && config('sso.logout_cas', true)) {
+            $casUrl = config('sso.cas_base') . '/logout?' . http_build_query(['service' => rtrim((string) config('app.url'), '/') . '/landing']);
+        }
+
+        return response()->json(['message' => 'Berhasil keluar.', 'cas_logout_url' => $casUrl]);
     }
 
     /** GET /api/auth/profil : profil pengguna yang sedang login (hanya baca) */

@@ -12,6 +12,8 @@
  */
 return [
     'enabled' => (bool) env('SSO_ENABLED', true),
+    // true = logout aplikasi juga memanggil logout CAS (hanya untuk pengguna yang login lewat SSO)
+    'logout_cas' => filter_var(env('SSO_LOGOUT_CAS', true), FILTER_VALIDATE_BOOLEAN),
     'cas_base' => rtrim((string) env('SSO_CAS_BASE', 'https://dev-id.pnj.ac.id/cas'), '/'),
     // kosong = ditemukan otomatis dari {cas_base}/oidc/.well-known/openid-configuration
     'discovery_url' => env('SSO_DISCOVERY_URL'),

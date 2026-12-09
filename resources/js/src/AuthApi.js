@@ -74,11 +74,13 @@ export const authApi = {
   me: async () => (await request('/auth/me')).user,
   profil: async () => (await request('/auth/profil')).data,
   // gagal mengakhiri sesi di server tidak boleh menahan pengguna keluar
+  // mengembalikan alamat logout CAS bila pengguna masuk lewat SSO (browser harus diarahkan ke sana), selain itu null
   logout: async () => {
     try {
-      await request('/auth/logout', { method: 'POST' });
+      const r = await request('/auth/logout', { method: 'POST' });
+      return (r && r.cas_logout_url) || null;
     } catch (e) {
-      // diabaikan
+      return null;
     }
   },
 };

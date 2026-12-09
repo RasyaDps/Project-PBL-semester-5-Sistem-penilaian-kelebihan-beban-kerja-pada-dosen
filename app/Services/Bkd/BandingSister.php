@@ -5,7 +5,9 @@ namespace App\Services\Bkd;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Menyamakan status kelas Academia dengan BKD akhir SISTER (SISTER yang menang).
+ * Membandingkan status kelas Academia dengan BKD akhir SISTER.
+ * Sumber status untuk honor diatur config honor.status_sumber: 'academia' (bawaan, SISTER hanya pembanding) atau 'sister'.
+ * Bila 'sister':
  *  - SISTER "Selesai" tetapi Academia mencatat kelebihan SKS  -> kelebihan dinolkan (tidak dibayar), ditandai.
  *  - SISTER "Beban lebih" tetapi Academia tidak ada kelebihan -> angka tidak diubah, ditandai untuk diperiksa
  *    (pita 100%/50% hanya ada di distribusi SKS Academia).
@@ -38,7 +40,7 @@ class BandingSister
      * @param array|null  $indeks indeks tarif (untuk mata kuliah campuran), null bila tidak ada
      * @return array [$kelasBaru, $ringkasan]
      */
-    public static function terapkan(array $kelas, $lap, array $ajar, ?array $indeks, callable $jabGol, bool $tahan = false): array
+    public static function terapkan(array $kelas, $lap, array $ajar, ?array $indeks, callable $jabGol, bool $tahan = false, bool $ikutSister = false): array
     {
         $ring = ['status' => 'belum_ditarik', 'simpulan' => null, 'jumlahBeda' => 0, 'pesan' => [], 'daftarBeda' => []];
         foreach ($kelas as $i => $k) {
@@ -114,6 +116,9 @@ class BandingSister
                 $kelas[$i]['status_sister'] = $s;
                 if ($s === 'Campuran') {
                     $kelas[$i]['banding'] = 'BKD SISTER campuran (Selesai dan Beban lebih), kelas mana yang lebih tidak dapat dipastikan. Periksa manual.';
+                    $kelas[$i]['beda'] = true;
+                } elseif (!$ikutSister && $s !== $k['status_academia']) {
+                    $kelas[$i]['banding'] = "SISTER: $s; Academia: {$k['status_academia']}. Honor sementara mengikuti Academia, SISTER hanya pembanding.";
                     $kelas[$i]['beda'] = true;
                 } elseif ($s === 'Selesai' && $k['status_academia'] === 'Beban lebih') {
                     $kelas[$i]['kelebihan_academia'] = ['s100' => $k['s100'], 's50' => $k['s50'], 'tdk' => $k['tdk']];

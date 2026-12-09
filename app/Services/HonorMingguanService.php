@@ -232,7 +232,8 @@ class HonorMingguanService
             [$lapSister, $ajarSister] = \App\Services\Bkd\BandingSister::muat($idSdm, $smt);
             [$kelas, $banding] = \App\Services\Bkd\BandingSister::terapkan(
                 $kelas, $lapSister, $ajarSister, $indeks ?: null, fn () => [$jab, $gol],
-                (bool) config('honor.tahan_bila_bkd_belum_m', false)
+                (bool) config('honor.tahan_bila_bkd_belum_m', false),
+                config('honor.status_sumber', 'academia') === 'sister'
             );
         }
         $sesi = array_map(fn ($s) => (array) $s, DB::table('academia_sesi')->where('id_sdm', $idSdm)->where('id_smt', $smt)->get()->all());

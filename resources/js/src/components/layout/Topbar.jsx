@@ -32,9 +32,13 @@ export default function Topbar() {
   // Logout: cabut token di server, hapus sesi di browser, kembali ke halaman login
   const handleLogout = async () => {
     setIsProfileOpen(false);
-    await authApi.logout();
+    const urlCas = await authApi.logout();
     hapusSesi();
-    navigate('/login', { replace: true });
+    if (urlCas) {
+      window.location.href = urlCas; // akhiri sesi CAS, lalu CAS kembali ke halaman login
+      return;
+    }
+    navigate('/landing', { replace: true });
   };
 
   return (
