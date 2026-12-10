@@ -1,3 +1,5 @@
+import { pesanDataKosong } from '../../pesanKosong';
+import { Spinner, LapisMemuat } from '../../Memuat';
 import { useState, useEffect } from 'react';
 import { honorApi } from '../../HonorApi';
 import RekapHonorMingguan from '../pimpinan/RekapHonorMingguan';
@@ -300,7 +302,7 @@ export default function DataVerifikasi() {
             Kembali ke Verifikasi Honor
           </button>
 
-          {loadingDetail && <p className="text-slate-400 font-bold">Memuat rincian...</p>}
+          {loadingDetail && <div className="flex justify-center py-16"><Spinner ukuran={40} label="Memuat rincian" /></div>}
           {errorDetail && (
             <div className="rounded-xl border border-red-200 bg-red-50 text-red-600 text-[14px] font-medium px-4 py-3">{errorDetail}</div>
           )}
@@ -456,6 +458,8 @@ export default function DataVerifikasi() {
             </div>
           </div>
 
+          <div className="relative">
+          <LapisMemuat tampil={loading && daftarHalaman.length > 0} />
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-max">
               <thead className="bg-slate-50 border-b border-slate-200">
@@ -475,7 +479,7 @@ export default function DataVerifikasi() {
                 {daftarHalaman.length === 0 ? (
                   <tr>
                     <td colSpan="9" className="px-8 py-10 text-center text-slate-400 font-bold">
-                      {loading ? 'Memuat data...' : `Belum ada data untuk ${labelSemester}. Jalankan Sinkronisasi di dashboard.`}
+                      {loading ? <div className="flex justify-center py-4"><Spinner /></div> : pesanDataKosong(labelSemester)}
                     </td>
                   </tr>
                 ) : (
@@ -519,6 +523,7 @@ export default function DataVerifikasi() {
                 )}
               </tbody>
             </table>
+          </div>
           </div>
 
           {daftarTampil.length > 0 && (

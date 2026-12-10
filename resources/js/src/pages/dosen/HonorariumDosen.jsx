@@ -1,3 +1,4 @@
+import { Spinner } from '../../Memuat';
 import React, { useState, useEffect } from 'react';
 import { honorApi } from '../../HonorApi';
 import RekapHonorMingguan from '../pimpinan/RekapHonorMingguan';
@@ -132,7 +133,7 @@ export default function HonorariumDosen() {
           </div>
         )}
 
-        {loading && <div className="p-6 text-slate-500 font-medium">Memuat rincian honorarium…</div>}
+        {loading && <div className="flex justify-center py-16"><Spinner ukuran={40} label="Memuat rincian honorarium" /></div>}
         {!loading && pesanKosong && (
           <div className="rounded-2xl border border-slate-200 bg-white text-slate-500 font-medium text-[15px] px-6 py-10 text-center shadow-sm">
             {pesanKosong}

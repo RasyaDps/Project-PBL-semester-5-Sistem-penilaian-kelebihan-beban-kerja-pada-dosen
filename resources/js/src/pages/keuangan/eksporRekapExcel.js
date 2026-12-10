@@ -32,6 +32,8 @@ export async function eksporRekapExcel({ semesterLabel, pphGolongan = { IV: 15, 
   const wb = new ExcelJS.Workbook();
   wb.creator = 'Sistem Integrasi Honorarium PNJ';
   wb.created = new Date();
+  wb.calcProperties = { fullCalcOnLoad: true }; // paksa Excel menghitung ulang rumus saat file dibuka
+  const jumlah = (arr, f) => arr.reduce((a, x) => a + (Number(x[f]) || 0), 0);
 
   // ---------- Sheet 1: Per Dosen ----------
   const ws = wb.addWorksheet('Per Dosen', { views: [{ state: 'frozen', ySplit: 5 }] });
@@ -56,7 +58,7 @@ export async function eksporRekapExcel({ semesterLabel, pphGolongan = { IV: 15, 
     ];
     row.eachCell((c, col) => {
       c.border = KOTAK;
-      if (col >= 5) c.numFmt = col === 8 ? '0.##%' : RUPIAH;
+      if (col >= 5) c.numFmt = col === 8 ? (Number.isInteger((r.pphPersen ?? 0)) ? '0%' : '0.0%') : RUPIAH;
       if (col === 1) c.alignment = { horizontal: 'center' };
       if (col === 2) c.numFmt = '@';
     });
@@ -67,10 +69,12 @@ export async function eksporRekapExcel({ semesterLabel, pphGolongan = { IV: 15, 
   const t = ws.getRow(akhir + 1);
   t.getCell(1).value = 'Grand Total';
   ws.mergeCells(akhir + 1, 1, akhir + 1, 4);
+  const hasilDosen = { E: jumlah(perDosen, 'pengajaran'), F: jumlah(perDosen, 'nonPengajaran'), G: jumlah(perDosen, 'bruto'), I: jumlah(perDosen, 'pajak'), J: jumlah(perDosen, 'netto') };
   ['E', 'F', 'G', null, 'I', 'J'].forEach((huruf, i) => {
     if (!huruf) return;
     const c = t.getCell(5 + i);
-    c.value = perDosen.length ? { formula: `SUM(${huruf}${awal}:${huruf}${akhir})` } : 0;
+    // result = nilai siap tampil, supaya angka muncul juga di pratinjau / Protected View yang tidak menghitung rumus
+    c.value = perDosen.length ? { formula: `SUM(${huruf}${awal}:${huruf}${akhir})`, result: hasilDosen[huruf] } : 0;
   });
   t.eachCell((c, col) => {
     c.font = { bold: true };
@@ -105,8 +109,9 @@ export async function eksporRekapExcel({ semesterLabel, pphGolongan = { IV: 15, 
   const tj = wj.getRow(aj + 1);
   tj.getCell(1).value = 'Grand Total';
   wj.mergeCells(aj + 1, 1, aj + 1, 2);
+  const hasilJur = { C: jumlah(per, 'dosen'), D: jumlah(per, 'pengajaran'), E: jumlah(per, 'nonPengajaran'), F: jumlah(per, 'bruto'), G: jumlah(per, 'pajak'), H: jumlah(per, 'netto') };
   ['C', 'D', 'E', 'F', 'G', 'H'].forEach((huruf, i) => {
-    tj.getCell(3 + i).value = per.length ? { formula: `SUM(${huruf}6:${huruf}${aj})` } : 0;
+    tj.getCell(3 + i).value = per.length ? { formula: `SUM(${huruf}6:${huruf}${aj})`, result: hasilJur[huruf] } : 0;
   });
   tj.eachCell((c, col) => {
     c.font = { bold: true };

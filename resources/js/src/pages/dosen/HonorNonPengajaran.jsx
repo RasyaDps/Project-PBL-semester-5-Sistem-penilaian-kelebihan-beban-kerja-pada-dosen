@@ -1,3 +1,4 @@
+import { Spinner } from '../../Memuat';
 import React, { useState, useEffect, useMemo } from 'react';
 import { honorApi } from '../../HonorApi';
 
@@ -73,10 +74,8 @@ export default function HonorNonPengajaranDosen() {
   const stringPenjumlahan = grupTab.map((g) => rp(g.totalSubtotal)).join(' + ');
   const adaCek = grupTab.some((g) => g.baris.some((b) => b.statusHonor === 'cek'));
 
-  // status verifikasi Keuangan dipisah per tab (Pendidikan / Penunjang)
-  const vTab = data?.verifikasiKategori?.[activeTab === TAB_PENUNJANG ? 'penunjang' : 'pendidikan'] || data?.verifikasi;
-  const terverifikasi = vTab?.status === 'terverifikasi';
-  const ditolak = vTab?.status === 'ditolak';
+  const terverifikasi = data?.verifikasi?.status === 'terverifikasi';
+  const ditolak = data?.verifikasi?.status === 'ditolak';
 
   return (
     <div className="flex-1 w-full bg-[#f8fafc] font-sans p-8 relative">
@@ -149,9 +148,9 @@ export default function HonorNonPengajaranDosen() {
         {pesanError && (
           <div className="mb-4 rounded-xl border border-red-200 bg-red-50 text-red-600 text-[14px] font-medium px-4 py-3">{pesanError}</div>
         )}
-        {ditolak && vTab?.catatan && (
+        {ditolak && data?.verifikasi?.catatan && (
           <div className="mb-4 rounded-xl border border-red-200 bg-red-50 text-red-600 text-[14px] font-medium px-4 py-3">
-            Catatan Keuangan ({activeTab}): {vTab.catatan}
+            Catatan Keuangan: {data.verifikasi.catatan}
           </div>
         )}
 
@@ -180,7 +179,7 @@ export default function HonorNonPengajaranDosen() {
         {/* Detail Tabel Data */}
         <div className="bg-white border border-slate-200 p-8 rounded-2xl shadow-sm">
           {loading ? (
-            <div className="text-center py-10 text-slate-400 font-bold">Memuat...</div>
+            <div className="flex justify-center py-16"><Spinner ukuran={40} /></div>
           ) : grupTab.length === 0 ? (
             <div className="text-center py-10 text-slate-500 font-medium">
               {pesanKosong || 'Belum ada rincian kegiatan untuk kategori ini pada periode terpilih.'}

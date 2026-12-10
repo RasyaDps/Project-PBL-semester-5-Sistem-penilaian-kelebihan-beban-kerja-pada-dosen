@@ -32,7 +32,7 @@ export default function MasterData() {
   const [pesanError, setPesanError] = useState('');
   const [cari, setCari] = useState('');
 
-  // Form tambah / edit tarif (editId = null berarti tambah baru)
+  // Form edit tarif (tarif baru masuk lewat Sinkronisasi Academia)
   const [editId, setEditId] = useState(null);
   const [formTarif, setFormTarif] = useState(FORM_TARIF_KOSONG);
   const [saving, setSaving] = useState(false);
@@ -81,14 +81,6 @@ export default function MasterData() {
     muatData();
   }, []);
 
-  const bukaTambah = () => {
-    setEditId(null);
-    setFormTarif(FORM_TARIF_KOSONG);
-    setErrors({});
-    setPesanForm('');
-    setIsModalTarifOpen(true);
-  };
-
   const bukaEdit = (item) => {
     setEditId(item.id);
     setFormTarif({
@@ -107,27 +99,19 @@ export default function MasterData() {
 
   const handleSaveTarif = async (e) => {
     e.preventDefault();
+    if (!editId) return;
     setSaving(true);
     setErrors({});
     setPesanForm('');
 
-    const payload = editId
-      ? {
-          honor: formTarif.honor === '' ? null : Number(formTarif.honor),
-          tanggal_expired: formTarif.tanggalExpired,
-        }
-      : {
-      jenis: formTarif.jenis,
-      pt_kerjasama: formTarif.ptKerjasama,
-      kode_kerjasama: formTarif.kodeKerjasama,
-      jenis_kelas: formTarif.jenisKelas,
-      jabatan_golongan: formTarif.jabatan,
+    // Hanya honor dan tanggal expired yang dapat diubah
+    const payload = {
       honor: formTarif.honor === '' ? null : Number(formTarif.honor),
       tanggal_expired: formTarif.tanggalExpired,
     };
 
     try {
-      const res = editId ? await tarifHonorApi.ubah(editId, payload) : await tarifHonorApi.tambah(payload);
+      const res = await tarifHonorApi.ubah(editId, payload);
       await muatData();
       setIsModalTarifOpen(false);
       beritahu(res.message, { tipe: 'sukses' });
@@ -238,33 +222,28 @@ export default function MasterData() {
                 </div>
               </div>
 
-              <div className="relative flex-1 md:max-w-[280px]">
-                <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-[13px]"></i>
-                <input
-                  type="text"
-                  value={cari}
-                  onChange={(e) => setCari(e.target.value)}
-                  placeholder="Cari jenis kelas / jabatan"
-                  className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-[13.5px] font-medium focus:outline-none focus:border-[#1687F5] placeholder:text-slate-400"
-                />
+              {/* Pencarian + sinkronisasi dikelompokkan di kanan */}
+              <div className="flex items-center gap-3 w-full md:w-auto">
+                <div className="relative flex-1 md:w-[280px] md:flex-none">
+                  <i className="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-[13px]"></i>
+                  <input
+                    type="text"
+                    value={cari}
+                    onChange={(e) => setCari(e.target.value)}
+                    placeholder="Cari jenis kelas / jabatan"
+                    className="w-full pl-9 pr-4 py-2.5 bg-white border border-slate-300 rounded-xl text-[13.5px] font-medium focus:outline-none focus:border-[#1687F5] placeholder:text-slate-400"
+                  />
+                </div>
+
+                <button
+                  onClick={handleSinkron}
+                  disabled={sinkron}
+                  className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-[14px] bg-white border border-slate-300 text-slate-700 hover:border-[#1687F5] hover:text-[#1687F5] transition-all shadow-sm active:scale-95 disabled:opacity-60"
+                >
+                  <i className={`fa-solid fa-rotate ${sinkron ? 'fa-spin' : ''}`}></i>
+                  {sinkron ? 'Menarik dari Academia...' : 'Sinkronisasi Academia'}
+                </button>
               </div>
-
-              <button
-                onClick={handleSinkron}
-                disabled={sinkron}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-[14px] bg-white border border-slate-300 text-slate-700 hover:border-[#1687F5] hover:text-[#1687F5] transition-all shadow-sm active:scale-95 disabled:opacity-60"
-              >
-                <i className={`fa-solid fa-rotate ${sinkron ? 'fa-spin' : ''}`}></i>
-                {sinkron ? 'Menarik dari Academia...' : 'Sinkronisasi Academia'}
-              </button>
-
-              <button 
-                onClick={bukaTambah}
-                className="flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-[14px] bg-[#1687F5] hover:bg-blue-600 text-white transition-all shadow-sm active:scale-95"
-              >
-                <i className="fa-solid fa-plus"></i>
-                Tambah Tarif Baru
-              </button>
             </div>
 
             {hasilSinkron && (
@@ -395,7 +374,7 @@ export default function MasterData() {
 
       </div>
 
-      {/* MODAL POP-UP TAMBAH TARIF BARU (Tanpa Jenis Kelas) */}
+      {/* MODAL POP-UP EDIT TARIF */}
       {isModalTarifOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
           <div 
@@ -408,8 +387,8 @@ export default function MasterData() {
             {/* Header Modal */}
             <div className="px-8 py-6 border-b border-slate-100 flex justify-between items-center bg-white">
               <div>
-                <h2 className="text-[20px] font-extrabold text-slate-800">{editId ? 'Edit Tarif SKS' : 'Tambah Tarif SKS Baru'}</h2>
-                <p className="text-[14px] text-slate-500 font-medium mt-0.5">Isi rincian kategori dan besaran nominal honorarium.</p>
+                <h2 className="text-[20px] font-extrabold text-slate-800">Edit Tarif SKS</h2>
+                <p className="text-[14px] text-slate-500 font-medium mt-0.5">Ubah besaran nominal honorarium dan tanggal expired.</p>
               </div>
               <button 
                 onClick={() => setIsModalTarifOpen(false)}
@@ -423,7 +402,7 @@ export default function MasterData() {
             <form onSubmit={handleSaveTarif} className="p-8 space-y-5 max-h-[78vh] overflow-y-auto">
               {editId && (
                 <div className="rounded-xl border border-blue-100 bg-blue-50 text-blue-700 text-[13px] font-medium px-4 py-3">
-                  Yang dapat diubah hanya honor dan tanggal expired. Untuk mengganti jenis kelas atau jabatan, hapus lalu tambah tarif baru.
+                  Yang dapat diubah hanya honor dan tanggal expired. Tarif untuk jenis kelas atau jabatan baru masuk lewat Sinkronisasi Academia.
                 </div>
               )}
 
@@ -585,7 +564,7 @@ export default function MasterData() {
                   disabled={saving}
                   className="px-6 py-3 rounded-xl font-bold text-[14px] bg-[#1687F5] hover:bg-blue-600 disabled:opacity-60 text-white transition-all shadow-md active:scale-95"
                 >
-                  {saving ? 'Menyimpan...' : editId ? 'Simpan Perubahan' : 'Simpan Tarif'}
+                  {saving ? 'Menyimpan...' : 'Simpan Perubahan'}
                 </button>
               </div>
 

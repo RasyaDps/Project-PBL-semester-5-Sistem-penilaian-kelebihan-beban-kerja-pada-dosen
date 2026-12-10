@@ -297,13 +297,6 @@ export default function ManajemenRole() {
   };
 
   // --- FUNGSI AKSI ---
-  const handleOpenAdd = () => {
-    setEditData(null);
-    setFormData(FORM_KOSONG);
-    resetBantuan();
-    setIsModalOpen(true);
-  };
-
   const handleOpenEdit = (user) => {
     setEditData(user);
     setFormData({
@@ -397,6 +390,7 @@ export default function ManajemenRole() {
 
   const handleSave = async (e) => {
     e.preventDefault();
+    if (!editData) return;
     setErrors({});
     setPesanForm('');
     setSaving(true);
@@ -415,9 +409,7 @@ export default function ManajemenRole() {
     };
 
     try {
-      const res = editData
-        ? await pegawaiApi.ubah(editData.nip, payload)
-        : await pegawaiApi.tambah(payload);
+      const res = await pegawaiApi.ubah(editData.nip, payload);
       await muatData();
       setIsModalOpen(false);
       beritahu(res.message, { tipe: 'sukses' });
@@ -494,23 +486,16 @@ export default function ManajemenRole() {
   return (
     <div className="flex-1 w-full bg-[#f8fafc] font-sans p-8 relative">
       <div className="w-full">
-        {/* Header & Tombol Tambah Akun */}
+        {/* Header & Tombol Tarik Pegawai */}
         <div className="flex justify-between items-start mb-8">
           <div>
             <h1 className="text-[28px] font-extrabold text-black mb-2">Manajemen Pengguna</h1>
             <p className="text-[16px] text-slate-600 font-medium">
-              Tambahkan, ubah, atau nonaktifkan hak akses (role) pengguna sistem.
+              Ubah atau nonaktifkan hak akses (role) pengguna sistem.
             </p>
           </div>
           <div className="flex items-center gap-3">
           <TarikPegawaiAcademia onSelesai={muatData} />
-          <button
-            onClick={handleOpenAdd}
-            className="bg-[#1687F5] hover:bg-blue-600 text-white px-5 py-2.5 rounded-lg font-bold text-[14px] flex items-center gap-2 shadow-sm transition-all active:scale-95"
-          >
-            <i className="fa-solid fa-user-plus"></i>
-            Tambah Akun
-          </button>
           </div>
         </div>
 
@@ -679,7 +664,7 @@ export default function ManajemenRole() {
       </div>
 
       {/* =========================================
-          MODAL TAMBAH / EDIT PENGGUNA
+          MODAL EDIT PENGGUNA
       ========================================= */}
       {isModalOpen && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
@@ -693,14 +678,14 @@ export default function ManajemenRole() {
             <div className="px-8 py-6 flex justify-between items-start border-b border-slate-100 shrink-0">
               <div className="flex items-center gap-4">
                 <div className="w-12 h-12 rounded-2xl bg-[#1687F5] text-white flex items-center justify-center text-[20px] shadow-md shadow-blue-500/20">
-                  <i className={`fa-solid ${editData ? 'fa-user-pen' : 'fa-user-plus'}`}></i>
+                  <i className="fa-solid fa-user-pen"></i>
                 </div>
                 <div>
                   <h2 className="text-[20px] font-extrabold text-slate-900">
-                    {editData ? "Edit Pengguna" : "Tambah Pengguna Baru"}
+                    Edit Pengguna
                   </h2>
                   <p className="text-[13px] text-slate-500 font-medium mt-0.5">
-                    Lengkapi informasi untuk mendaftarkan atau memperbarui akun.
+                    Perbarui informasi dan hak akses akun.
                   </p>
                 </div>
               </div>

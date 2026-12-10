@@ -1,3 +1,4 @@
+import { Spinner } from '../../Memuat';
 import React, { useState, useEffect } from 'react';
 import { tarifNonPengajaranApi } from '../../tarifNonPengajaranApi';
 
@@ -93,7 +94,7 @@ export default function TarifNonPengajaran() {
               {data.length === 0 ? (
                 <tr>
                   <td colSpan="9" className="px-6 py-10 text-center text-slate-400 font-bold">
-                    {loading ? 'Memuat data...' : 'Belum ada tarif. Jalankan TarifNonPengajaranSeeder.'}
+                    {loading ? <div className="flex justify-center py-4"><Spinner /></div> : 'Belum ada tarif.'}
                   </td>
                 </tr>
               ) : (

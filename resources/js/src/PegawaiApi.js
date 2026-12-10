@@ -55,7 +55,6 @@ export const pegawaiApi = {
     (await request('/pegawai/cari-sister', { method: 'POST', body: JSON.stringify({ nama, nip }) })).data,
   cariAcademia: async ({ nama, nip }) =>
     (await request('/pegawai/cari-academia', { method: 'POST', body: JSON.stringify({ nama, nip }) })).data,
-  tambah: (payload) => request('/pegawai', { method: 'POST', body: JSON.stringify(payload) }),
   ubah: (nip, payload) =>
     request(`/pegawai/${encodeURIComponent(nip)}`, { method: 'PUT', body: JSON.stringify(payload) }),
   // tarik pegawai dari Academia: satu halaman daftar, lalu satu pegawai per permintaan

@@ -81,6 +81,7 @@ function App() {
             <Route path="admin-input/dashboard" element={<DashboardAdminInput />} />
             {/* ---> INILAH KEKUATAN RBAC: Kita daftarkan komponen Pimpinan untuk path Admin Input! <--- */}
             <Route path="admin-input/data-honor" element={<DataHonor />} />
+            <Route path="admin-input/honor-pendidikan" element={<DataHonorPendidikan />} />
             <Route path="admin-input/rekap-honor" element={<RekapHonor />} />
 
             {/* Menu Khusus Admin Input */}

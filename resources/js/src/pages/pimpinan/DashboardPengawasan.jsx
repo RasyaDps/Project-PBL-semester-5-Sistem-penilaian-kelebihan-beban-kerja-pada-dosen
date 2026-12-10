@@ -1,6 +1,7 @@
+import { Spinner } from '../../Memuat';
 import React, { useState, useEffect, useMemo } from 'react';
 import { honorApi } from '../../HonorApi';
-import { PanelGrafik, GrafikDonat, GrafikBatang, WARNA } from '../../Grafik';
+import { PanelGrafik, GrafikDonat, GrafikBatang, GrafikBatangTegak, WARNA } from '../../Grafik';
 import { susunPerJurusan } from '../../rekapHonorUtil';
 
 const rp = (n) => `Rp ${Math.round(Number(n) || 0).toLocaleString('id-ID')}`;
@@ -124,7 +125,7 @@ export default function DashboardPengawasan() {
           ))}
         </div>
 
-        {memuat && <div className="mt-6 text-[14px] text-slate-500 font-medium">Memuat data…</div>}
+        {memuat && <div className="mt-6 flex justify-center"><Spinner ukuran={28} /></div>}
 
         <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 w-full mt-6">
           <PanelGrafik judul="Status Verifikasi Keuangan" sub={`Pengajaran dan non-pengajaran, ${labelSmt}`}>
@@ -134,12 +135,12 @@ export default function DashboardPengawasan() {
             </div>
           </PanelGrafik>
 
-          <PanelGrafik judul="Honor Terverifikasi per Jurusan" sub="Total bruto yang sudah disetujui Keuangan">
-            <GrafikBatang data={perJurusan} format={ringkas} />
+          <PanelGrafik judul="Komposisi Honor Terverifikasi" sub={`Total ${rp(totalHonor)}`}>
+            <GrafikDonat data={komposisi} tengah={{ nilai: ringkas(totalHonor), judul: 'total bruto' }} format={ringkas} />
           </PanelGrafik>
 
-          <PanelGrafik judul="Komposisi Honor Terverifikasi" sub={`Total ${rp(totalHonor)}`} className="xl:col-span-2">
-            <GrafikDonat data={komposisi} tengah={{ nilai: ringkas(totalHonor), judul: 'total bruto' }} format={ringkas} />
+          <PanelGrafik judul="Honor Terverifikasi per Jurusan" sub="Total bruto yang sudah disetujui Keuangan" className="xl:col-span-2">
+            <GrafikBatangTegak data={perJurusan} format={ringkas} />
           </PanelGrafik>
         </div>
       </div>

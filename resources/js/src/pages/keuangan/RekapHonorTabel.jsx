@@ -1,3 +1,4 @@
+import { Spinner, LapisMemuat } from '../../Memuat';
 import React, { useState, useEffect, useMemo } from 'react';
 import { honorApi } from '../../HonorApi';
 import FilterJurusan, { cocokJurusan } from '../../FilterJurusan';
@@ -93,7 +94,7 @@ export default function RekapHonorTabel({ bisaExport = false }) {
   };
 
   const sel = 'bg-white border border-slate-300 rounded-xl px-4 py-2.5 text-[14px] font-bold text-slate-800 focus:outline-none focus:border-[#1687F5] shadow-sm cursor-pointer';
-  const kosong = loading ? 'Memuat data...' : `Belum ada honor yang diverifikasi Keuangan untuk ${labelSmt || 'periode ini'}.`;
+  const kosong = loading ? <div className="flex justify-center py-4"><Spinner /></div> : `Belum ada honor yang diverifikasi Keuangan untuk ${labelSmt || 'periode ini'}.`;
 
   return (
     <div className="flex-1 w-full bg-[#f8fafc] font-sans p-8">
@@ -155,6 +156,8 @@ export default function RekapHonorTabel({ bisaExport = false }) {
 
         {tampilan === 'dosen' ? (
           <>
+            <div className="relative">
+            <LapisMemuat tampil={loading && tampil.length > 0} />
             <div className="w-full overflow-x-auto">
               <table className="w-full text-left border-separate border-spacing-0 border-t-2 border-l-2 border-slate-800 rounded-xl overflow-hidden shadow-sm min-w-[1000px]">
                 <thead className="bg-[#E8F1FD]">
@@ -209,6 +212,7 @@ export default function RekapHonorTabel({ bisaExport = false }) {
                 </tbody>
               </table>
             </div>
+            </div>
 
             {tersaring.length > 0 && (
               <div className="flex flex-col md:flex-row items-center justify-between gap-3 mt-4 text-[13px] text-slate-600 font-medium">
@@ -226,6 +230,8 @@ export default function RekapHonorTabel({ bisaExport = false }) {
             )}
           </>
         ) : (
+          <div className="relative">
+          <LapisMemuat tampil={loading && perJurusan.length > 0} />
           <div className="w-full overflow-x-auto">
             <table className="w-full text-left border-separate border-spacing-0 border-t-2 border-l-2 border-slate-800 rounded-xl overflow-hidden shadow-sm min-w-[900px]">
               <thead className="bg-[#E8F1FD]">
@@ -272,6 +278,7 @@ export default function RekapHonorTabel({ bisaExport = false }) {
                 </tr>
               </tbody>
             </table>
+          </div>
           </div>
         )}
       </div>

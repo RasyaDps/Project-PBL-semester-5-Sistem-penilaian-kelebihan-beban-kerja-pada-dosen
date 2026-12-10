@@ -135,3 +135,63 @@ export function GrafikKolom({ data, format = (n) => String(n), warna = WARNA.bir
     </div>
   );
 }
+
+/**
+ * Grafik batang tegak yang melebar penuh (tanpa library), dengan garis bantu sumbu Y.
+ * data: [{ label, nilai, warna }]. Nilai ditampilkan di atas batang.
+ */
+export function GrafikBatangTegak({ data, format = (n) => String(n), warna = WARNA.biru, tinggi = 240 }) {
+  const d = data || [];
+  const maks = Math.max(0, ...d.map((x) => Number(x.nilai) || 0));
+  if (!d.length || !maks) return <Kosong />;
+
+  const garis = [1, 0.75, 0.5, 0.25, 0];
+  return (
+    <div className="w-full pt-6">
+      <div className="flex gap-3">
+        {/* sumbu Y: tiap label sejajar dengan garis bantunya */}
+        <div className="relative shrink-0 w-20 text-right text-[11px] font-semibold text-slate-400" style={{ height: tinggi }}>
+          {garis.map((g) => (
+            <span key={g} className="absolute right-0 leading-none whitespace-nowrap" style={{ bottom: `${g * 100}%`, transform: 'translateY(50%)' }}>
+              {g === 0 ? '0' : format(maks * g)}
+            </span>
+          ))}
+        </div>
+
+        <div className="flex-1 min-w-0">
+          {/* area batang + garis bantu */}
+          <div className="relative" style={{ height: tinggi }}>
+            {garis.map((g) => (
+              <div key={g} className="absolute left-0 right-0 border-t border-slate-100" style={{ bottom: `${g * 100}%` }}></div>
+            ))}
+            <div className="absolute inset-0 flex items-end justify-around gap-4 px-3">
+              {d.map((x) => {
+                const persen = Math.max(1.5, ((Number(x.nilai) || 0) / maks) * 100);
+                return (
+                  <div key={x.label} className="relative flex-1 max-w-[88px] h-full" title={`${x.label}: ${format(x.nilai)}`}>
+                    <div className="absolute left-0 right-0 rounded-t-lg transition-all" style={{ bottom: 0, height: `${persen}%`, background: x.warna || warna }}></div>
+                    <span
+                      className="absolute left-1/2 text-[12px] font-extrabold text-slate-900 whitespace-nowrap"
+                      style={{ bottom: `calc(${persen}% + 4px)`, transform: 'translateX(-50%)' }}
+                    >
+                      {format(x.nilai)}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {/* label sumbu X */}
+          <div className="flex justify-around gap-4 px-3 mt-2 border-t border-slate-200 pt-2">
+            {d.map((x) => (
+              <span key={x.label} className="flex-1 max-w-[88px] text-center text-[12px] font-semibold text-slate-600 leading-tight break-words" title={x.label}>
+                {x.label}
+              </span>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

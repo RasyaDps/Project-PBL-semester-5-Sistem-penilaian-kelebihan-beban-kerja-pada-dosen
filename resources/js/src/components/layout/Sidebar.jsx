@@ -170,6 +170,12 @@ export default function Sidebar() {
               </NavLink>
             </li>
             <li>
+              <NavLink to="/admin-input/honor-pendidikan" className={getNavLinkClass}>
+                <i className="fa-solid fa-chalkboard-user text-[20px] mr-4 w-8 text-center transition-transform duration-300 group-hover:scale-110"></i>
+                Honor Non-Pengajaran
+              </NavLink>
+            </li>
+            <li>
               <NavLink to="/admin-input/rekap-honor" className={getNavLinkClass}>
                 <svg viewBox="0 0 44 44" fill="none" xmlns="http://www.w3.org/2000/svg" className="w-8 h-8 mr-4 transition-transform duration-300 group-hover:scale-110">
                   <path d="M29.1683 28.8935L34.0633 35.7502C37.5484 32.6988 39.7492 28.4413 40.2233 23.8335H25.5383L29.15 28.8935H29.1683Z" fill="currentColor"/>

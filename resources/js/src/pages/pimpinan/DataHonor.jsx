@@ -1,3 +1,5 @@
+import { pesanDataKosong } from '../../pesanKosong';
+import { Spinner, LapisMemuat } from '../../Memuat';
 import { useState, useEffect } from 'react';
 import { honorApi } from '../../HonorApi';
 import RekapHonorMingguan from './RekapHonorMingguan';
@@ -172,7 +174,7 @@ export default function DataHonor() {
             Kembali ke Data Honor
           </button>
 
-          {loadingDetail && <p className="text-slate-400 font-bold">Memuat rincian...</p>}
+          {loadingDetail && <div className="flex justify-center py-16"><Spinner ukuran={40} label="Memuat rincian" /></div>}
           {errorDetail && (
             <div className="rounded-xl border border-red-200 bg-red-50 text-red-600 text-[14px] font-medium px-4 py-3">{errorDetail}</div>
           )}
@@ -203,20 +205,6 @@ export default function DataHonor() {
                   </div>
                 )}
               </div>
-
-              {detail.verifikasi.label === 'Ditolak' && (
-                <div className="mb-8 -mt-4 rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-red-700">
-                  <div className="text-[13px] font-bold uppercase tracking-wider mb-1">Alasan penolakan Keuangan</div>
-                  <p className="text-[15px] font-medium whitespace-pre-line">
-                    {detail.verifikasi.catatan || 'Keuangan tidak menuliskan alasan.'}
-                  </p>
-                  {detail.verifikasi.pada && (
-                    <p className="text-[12px] text-red-500 mt-1">
-                      Ditolak pada {new Date(detail.verifikasi.pada).toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' })}
-                    </p>
-                  )}
-                </div>
-              )}
 
               {/* KOTAK INFO DOSEN */}
               <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4 mb-8 shadow-sm">
@@ -321,6 +309,8 @@ export default function DataHonor() {
             </div>
           </div>
 
+          <div className="relative">
+          <LapisMemuat tampil={loading && daftarHalaman.length > 0} />
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-max">
               <thead className="bg-slate-50 border-b border-slate-200">
@@ -340,7 +330,7 @@ export default function DataHonor() {
                 {daftarHalaman.length === 0 ? (
                   <tr>
                     <td colSpan="9" className="px-8 py-10 text-center text-slate-400 font-bold">
-                      {loading ? 'Memuat data...' : `Belum ada data untuk ${labelSemester}. Jalankan Sinkronisasi di dashboard.`}
+                      {loading ? <div className="flex justify-center py-4"><Spinner /></div> : pesanDataKosong(labelSemester)}
                     </td>
                   </tr>
                 ) : (
@@ -380,6 +370,7 @@ export default function DataHonor() {
                 )}
               </tbody>
             </table>
+          </div>
           </div>
 
           {daftarTampil.length > 0 && (

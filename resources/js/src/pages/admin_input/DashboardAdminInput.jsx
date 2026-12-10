@@ -1,10 +1,12 @@
 import { useState, useEffect } from 'react';
-import { honorApi } from '../../honorApi';
+import { honorApi } from '../../HonorApi';
 import { tarifHonorApi } from '../../tarifHonorApi';
-import { useSinkronisasi } from './useSinkronisasi';
+import { useSinkronisasi } from './UseSinkronisasi';
 import PanelSinkronisasi from './PanelSinkronisasi';
 import { useSinkronAcademia } from '../../useSinkronAcademia';
 import PanelSinkronAcademia from './PanelSinkronAcademia';
+import GrafikAdminInput from './GrafikAdminInput';
+import { perdirApi } from '../../perdirApi';
 
 const GAYA_STATUS = {
   berhasil: { label: 'Berhasil', ok: true },
@@ -21,15 +23,33 @@ const formatWaktu = (iso) => {
     ', ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
 };
 
+function KartuStat({ ikon, warna, latar, nilai, label, sub, putar = false }) {
+  return (
+    <div className="bg-white rounded-[20px] p-6 flex items-center gap-5 border border-slate-200 shadow-sm transition-transform hover:-translate-y-1 hover:shadow-md cursor-default min-w-0">
+      <div className="w-[60px] h-[60px] rounded-2xl flex items-center justify-center shrink-0" style={{ background: latar }}>
+        <i className={`fa-solid ${ikon} text-[26px] ${putar ? 'transform -rotate-90' : ''}`} style={{ color: warna }}></i>
+      </div>
+      <div className="min-w-0">
+        <div className="text-[24px] font-extrabold text-[#0F172A] leading-none mb-1.5 truncate" title={String(nilai)}>{nilai}</div>
+        <div className="text-[15px] text-slate-500 font-medium">{label}</div>
+        {sub && <div className="text-[12.5px] text-slate-400 font-medium mt-0.5 truncate" title={sub}>{sub}</div>}
+      </div>
+    </div>
+  );
+}
+
 export default function DashboardAdminInput() {
   // Riwayat sinkronisasi dari database
   const [syncLogs, setSyncLogs] = useState([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [jumlahTarif, setJumlahTarif] = useState(null);
+  const [tarifKedaluwarsa, setTarifKedaluwarsa] = useState(null);
+  const [perdirAktif, setPerdirAktif] = useState(null); // { nomor, judul } atau null bila belum ada
+  const [perdirMuat, setPerdirMuat] = useState(true);
 
   const muatRiwayat = () => honorApi.riwayat().then(setSyncLogs).catch(() => {});
 
-  const { semester, smt, setSmt, labelSmt, pesanError, berjalan: isSyncing, progres, hasil, mulai, batalkan } =
+  const { semester, smt, setSmt, labelSmt, pesanError, berjalan: isSyncing, progres, hasil, labelJalan, mulai, batalkan } =
     useSinkronisasi({ onSelesai: muatRiwayat });
 
   // Sinkronisasi Academia (distribusi SKS): periode dipakai bersama dengan SISTER
@@ -40,31 +60,51 @@ export default function DashboardAdminInput() {
     muatRiwayat();
     tarifHonorApi
       .daftar()
-      .then((d) => setJumlahTarif(d.filter((t) => !t.kedaluwarsa).length))
+      .then((d) => {
+        setJumlahTarif(d.filter((t) => !t.kedaluwarsa).length);
+        setTarifKedaluwarsa(d.filter((t) => t.kedaluwarsa).length);
+      })
       .catch(() => setJumlahTarif(null));
+    perdirApi
+      .daftar()
+      .then((b) => setPerdirAktif((b.data || []).find((x) => x.berlaku) || null))
+      .catch(() => setPerdirAktif(null))
+      .finally(() => setPerdirMuat(false));
   }, []);
 
   return (
     <div className="flex-1 w-full bg-[#f8fafc] font-sans p-8 relative">
       <div className="w-full">
         
-        {/* Header Judul & Tombol-Tombol Aksi */}
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-4">
+        {/* Header Judul + Riwayat */}
+        <div className="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 gap-4">
           <div>
             <h1 className="text-[28px] font-extrabold text-[#0F172A] mb-2">Dashboard Pengelolaan Data</h1>
             <p className="text-[15px] text-slate-500 font-medium">Overview data referensi tarif honorarium dan dokumen peraturan (Perdir).</p>
           </div>
-          
-          {/* Area Tombol */}
-          <div className="flex flex-wrap items-center gap-3">
-            {/* Pemilih Periode Tahun Pelajaran */}
-            <div className="flex items-center bg-white border border-slate-200 rounded-xl px-4 py-3 shadow-sm">
-              <i className="fa-regular fa-calendar text-slate-400 mr-2.5 text-[14px]"></i>
+
+          <button
+            onClick={() => { muatRiwayat(); setIsModalOpen(true); }}
+            className="flex items-center gap-2 px-5 py-3 rounded-xl font-bold text-[14px] bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-800 transition-all shadow-sm active:scale-95"
+          >
+            <i className="fa-solid fa-clock-rotate-left"></i>
+            Riwayat Sinkronisasi
+          </button>
+        </div>
+
+        {/* Panel Tarik Data: pilih periode dulu, lalu pilih sumber datanya */}
+        <div className="bg-white border border-slate-200 rounded-2xl shadow-sm p-5 mb-6 flex flex-col lg:flex-row lg:items-center gap-5">
+          <div className="flex items-center gap-4 lg:pr-6 lg:border-r border-slate-200 shrink-0">
+            <div className="w-11 h-11 rounded-xl bg-slate-100 flex items-center justify-center shrink-0">
+              <i className="fa-regular fa-calendar text-slate-500 text-[18px]"></i>
+            </div>
+            <div>
+              <div className="text-[12px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Periode yang ditarik</div>
               <select
                 value={smt}
                 onChange={(e) => setSmt(e.target.value)}
                 disabled={sibuk}
-                className="bg-transparent text-[14px] font-bold text-slate-700 focus:outline-none cursor-pointer"
+                className="bg-transparent text-[15px] font-extrabold text-slate-800 focus:outline-none cursor-pointer -ml-0.5 disabled:opacity-60"
               >
                 {semester.map((x) => (
                   <option key={x.kode} value={x.kode}>
@@ -73,79 +113,79 @@ export default function DashboardAdminInput() {
                 ))}
               </select>
             </div>
+          </div>
 
-            {/* Tombol Riwayat (Secondary) */}
-            <button 
-              onClick={() => { muatRiwayat(); setIsModalOpen(true); }}
-              className="flex items-center gap-2 px-5 py-3 rounded-xl font-bold text-[14px] bg-white border border-slate-200 text-slate-600 hover:bg-slate-50 hover:text-slate-800 transition-all shadow-sm active:scale-95"
-            >
-              <i className="fa-solid fa-clock-rotate-left"></i>
-              Riwayat
-            </button>
-
-            {/* Tombol Sinkronisasi SISTER (Primary Biru Solid) */}
-            <button 
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 flex-1">
+            <button
               onClick={mulai}
               disabled={sibuk}
-              className={`flex items-center gap-2.5 px-6 py-3 rounded-xl font-bold text-[14px] transition-all duration-200 shadow-md active:scale-95 ${
-                sibuk 
-                  ? 'bg-slate-300 text-white cursor-not-allowed' 
-                  : 'bg-[#1687F5] hover:bg-blue-600 text-white shadow-blue-500/20'
+              className={`flex items-center gap-3.5 px-5 py-3.5 rounded-xl text-left transition-all duration-200 shadow-sm active:scale-[0.98] ${
+                sibuk ? 'bg-slate-300 text-white cursor-not-allowed' : 'bg-[#1687F5] hover:bg-blue-600 text-white'
               }`}
             >
-              <i className={`fa-solid fa-rotate ${isSyncing ? 'animate-spin' : ''}`}></i>
-              {isSyncing ? 'Menarik Data SISTER...' : 'Sinkronisasi SISTER (Non-Pengajaran)'}
+              <i className={`fa-solid fa-rotate text-[18px] ${isSyncing ? 'animate-spin' : ''}`}></i>
+              <span className="min-w-0">
+                <span className="block font-bold text-[14px] leading-tight">{isSyncing ? 'Menarik Data SISTER...' : 'Sinkronisasi SISTER'}</span>
+                <span className="block text-[12px] font-medium opacity-80 mt-0.5">Honor non-pengajaran dan penunjang</span>
+              </span>
             </button>
 
-            {/* Tombol Sinkronisasi Academia (distribusi SKS) */}
-            <button 
+            <button
               onClick={academia.mulai}
               disabled={sibuk}
-              className={`flex items-center gap-2.5 px-6 py-3 rounded-xl font-bold text-[14px] transition-all duration-200 shadow-md active:scale-95 ${
-                sibuk 
-                  ? 'bg-slate-300 text-white cursor-not-allowed' 
-                  : 'bg-[#7C3AED] hover:bg-violet-700 text-white shadow-violet-500/20'
+              className={`flex items-center gap-3.5 px-5 py-3.5 rounded-xl text-left transition-all duration-200 shadow-sm active:scale-[0.98] ${
+                sibuk ? 'bg-slate-300 text-white cursor-not-allowed' : 'bg-[#7C3AED] hover:bg-violet-700 text-white'
               }`}
             >
-              <i className={`fa-solid fa-rotate ${academia.berjalan ? 'animate-spin' : ''}`}></i>
-              {academia.berjalan ? 'Menarik Data Academia...' : 'Sinkronisasi Academia'}
+              <i className={`fa-solid fa-rotate text-[18px] ${academia.berjalan ? 'animate-spin' : ''}`}></i>
+              <span className="min-w-0">
+                <span className="block font-bold text-[14px] leading-tight">{academia.berjalan ? 'Menarik Data Academia...' : 'Sinkronisasi Academia'}</span>
+                <span className="block text-[12px] font-medium opacity-80 mt-0.5">Distribusi SKS dan kelas</span>
+              </span>
             </button>
           </div>
         </div>
-        
+
         {pesanError && (
           <div className="mb-6 rounded-xl border border-red-200 bg-red-50 text-red-600 text-[14px] font-medium px-4 py-3">{pesanError}</div>
         )}
         {academia.pesanError && (
           <div className="mb-6 rounded-xl border border-red-200 bg-red-50 text-red-600 text-[14px] font-medium px-4 py-3">{academia.pesanError}</div>
         )}
-        <PanelSinkronAcademia berjalan={academia.berjalan} progres={academia.progres} hasil={academia.hasil} labelSmt={labelSmt} onBatal={academia.batalkan} />
-        <PanelSinkronisasi berjalan={isSyncing} progres={progres} hasil={hasil} labelSmt={labelSmt} onBatal={batalkan} />
+        <PanelSinkronAcademia berjalan={academia.berjalan} progres={academia.progres} hasil={academia.hasil} labelSmt={academia.labelJalan || labelSmt} onBatal={academia.batalkan} />
+        <PanelSinkronisasi berjalan={isSyncing} progres={progres} hasil={hasil} labelSmt={labelJalan || labelSmt} onBatal={batalkan} />
 
         {/* Card Statistik Admin Input */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 w-full max-w-[800px]">
-          
-          <div className="bg-white rounded-[20px] p-6 flex items-center gap-5 border border-slate-200 shadow-sm transition-transform hover:-translate-y-1 hover:shadow-md cursor-default">
-            <div className="w-[60px] h-[60px] rounded-2xl bg-[#EFF6FF] flex items-center justify-center shrink-0">
-              <i className="fa-solid fa-tags text-[#2563EB] text-[26px] transform -rotate-90"></i>
-            </div>
-            <div>
-              <div className="text-[26px] font-extrabold text-[#0F172A] leading-none mb-1.5">{jumlahTarif ?? '-'}</div>
-              <div className="text-[15px] text-slate-500 font-medium">Total Baris Tarif Aktif</div>
-            </div>
-          </div>
-
-          <div className="bg-white rounded-[20px] p-6 flex items-center gap-5 border border-slate-200 shadow-sm transition-transform hover:-translate-y-1 hover:shadow-md cursor-default">
-            <div className="w-[60px] h-[60px] rounded-2xl bg-[#ECFDF5] flex items-center justify-center shrink-0">
-              <i className="fa-solid fa-file-shield text-[#10B981] text-[26px]"></i>
-            </div>
-            <div>
-              <div className="text-[26px] font-extrabold text-[#0F172A] leading-none mb-1.5">SK-2026/01</div>
-              <div className="text-[15px] text-slate-500 font-medium">Perdir Aktif Saat Ini</div>
-            </div>
-          </div>
-
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-6 w-full">
+          <KartuStat ikon="fa-tags" warna="#2563EB" latar="#EFF6FF" putar nilai={jumlahTarif ?? '-'} label="Total Baris Tarif Aktif" />
+          <KartuStat
+            ikon="fa-hourglass-end"
+            warna="#D97706"
+            latar="#FFFBEB"
+            nilai={tarifKedaluwarsa ?? '-'}
+            label="Tarif Kedaluwarsa"
+            sub={tarifKedaluwarsa > 0 ? 'Perlu diperbarui di Master Data' : null}
+          />
+          <KartuStat
+            ikon="fa-file-shield"
+            warna="#10B981"
+            latar="#ECFDF5"
+            nilai={perdirMuat ? '-' : perdirAktif ? perdirAktif.nomor : 'Belum ada'}
+            label="Perdir Aktif Saat Ini"
+            sub={perdirAktif ? perdirAktif.judul : null}
+          />
+          <KartuStat
+            ikon="fa-rotate"
+            warna="#7C3AED"
+            latar="#F5F3FF"
+            nilai={syncLogs[0] ? (GAYA_STATUS[syncLogs[0].status] || GAYA_STATUS.gagal).label : '-'}
+            label="Sinkronisasi Terakhir"
+            sub={syncLogs[0] ? `${syncLogs[0].sumber === 'academia' ? 'Academia' : 'SISTER'}, ${formatWaktu(syncLogs[0].waktu)}` : 'Belum pernah sinkronisasi'}
+          />
         </div>
+
+        {/* Grafik: sebaran tarif dan hasil sinkronisasi */}
+        <GrafikAdminInput riwayat={syncLogs} />
 
       </div>
 

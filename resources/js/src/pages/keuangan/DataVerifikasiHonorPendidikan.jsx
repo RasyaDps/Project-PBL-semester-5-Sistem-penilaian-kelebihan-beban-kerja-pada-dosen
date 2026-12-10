@@ -1,3 +1,5 @@
+import { pesanDataKosong } from '../../pesanKosong';
+import { Spinner, LapisMemuat } from '../../Memuat';
 import React, { useState, useEffect } from 'react';
 import { honorApi } from '../../HonorApi';
 import FilterJurusan, { cocokJurusan } from '../../FilterJurusan';
@@ -227,18 +229,15 @@ export default function DataHonorPendidikanKeuangan() {
     }
   };
 
-  // simpan keputusan Keuangan untuk SATU tab (Pendidikan atau Penunjang) dosen ini; true bila berhasil
+  // simpan keputusan Keuangan untuk seluruh honor non-pengajaran dosen ini (Pendidikan + Penunjang); true bila berhasil
   const putuskan = async (status, catatan = '') => {
     if (!detail) return false;
-    const kunci = activeTab === 'Pendidikan' ? 'pendidikan' : 'penunjang';
-    const kolomDaftar = kunci === 'pendidikan' ? 'statusVerifikasiPendidikan' : 'statusVerifikasiPenunjang';
     setSibuk(true);
     setGalatAksi('');
     try {
-      // 'non-pengajaran' = tab Pendidikan; 'penunjang' = tab Penunjang
-      const r = await honorApi.verifikasi(kunci === 'pendidikan' ? 'non-pengajaran' : 'penunjang', detail.idSdm, filterPeriode, status, catatan);
-      setDetail((d) => ({ ...d, verifikasiKategori: { ...d.verifikasiKategori, [kunci]: { ...d.verifikasiKategori?.[kunci], ...r } } }));
-      setDataHonor((l) => l.map((x) => (x.idSdm === detail.idSdm ? { ...x, [kolomDaftar]: r.label } : x)));
+      const r = await honorApi.verifikasi('non-pengajaran', detail.idSdm, filterPeriode, status, catatan);
+      setDetail((d) => ({ ...d, verifikasi: { ...d.verifikasi, ...r } }));
+      setDataHonor((l) => l.map((x) => (x.idSdm === detail.idSdm ? { ...x, statusVerifikasi: r.label } : x)));
       return true;
     } catch (e) {
       setGalatAksi(e.message);
@@ -251,12 +250,7 @@ export default function DataHonorPendidikanKeuangan() {
   // Logika filter: tiap dosen membawa daftar kegiatan dan bruto per tab
   const kunciTab = activeTab === 'Pendidikan' ? 'pendidikan' : 'penunjang';
   const filteredData = dataHonor
-    .map((item) => ({
-      ...item,
-      displayKegiatan: item[kunciTab].kegiatan,
-      displayBruto: item[kunciTab].bruto,
-      displayStatus: kunciTab === 'pendidikan' ? item.statusVerifikasiPendidikan : item.statusVerifikasiPenunjang,
-    }))
+    .map((item) => ({ ...item, displayKegiatan: item[kunciTab].kegiatan, displayBruto: item[kunciTab].bruto }))
     .filter((item) => {
       if (item.displayKegiatan.length === 0) return false;
       if (!item.nama.toLowerCase().includes(searchQuery.toLowerCase())) return false;
@@ -279,8 +273,6 @@ export default function DataHonorPendidikanKeuangan() {
   // ================= HALAMAN DETAIL =================
   if (viewDetail && detail) {
     const filteredGroups = detail.grup.filter((g) => g.tab === activeTab);
-    // status, catatan, dan waktu verifikasi khusus tab yang sedang dibuka
-    const vTab = detail.verifikasiKategori?.[kunciTab] || detail.verifikasi;
     const tabBruto = filteredGroups.reduce((acc, g) => acc + g.totalSubtotal, 0);
     const tabPph = Math.round((tabBruto * (detail.pphPersen || 0)) / 100);
     const tabNetto = tabBruto - tabPph;
@@ -301,7 +293,7 @@ export default function DataHonorPendidikanKeuangan() {
           <div className="mb-8">
             <div className="flex flex-wrap items-center gap-4 mb-2">
               <h1 className="text-[26px] font-extrabold text-black">Detail Verifikasi — {detail.nama}</h1>
-              <BadgeVerifikasi label={vTab.label} />
+              <BadgeVerifikasi label={detail.verifikasi.label} />
             </div>
             <div className="flex flex-wrap items-center gap-3 text-slate-600 font-medium text-[15px]">
               <span>NIP. {detail.nip || '-'}</span>
@@ -312,8 +304,8 @@ export default function DataHonorPendidikanKeuangan() {
               <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
               <span>{detail.semester.label}</span>
             </div>
-            {vTab.catatan && (
-              <p className="mt-2 text-[13px] text-slate-500">Catatan keuangan ({activeTab}): {vTab.catatan}</p>
+            {detail.verifikasi.catatan && (
+              <p className="mt-2 text-[13px] text-slate-500">Catatan keuangan: {detail.verifikasi.catatan}</p>
             )}
           </div>
 
@@ -396,16 +388,18 @@ export default function DataHonorPendidikanKeuangan() {
 
             <div className="mt-10 pt-6 border-t border-slate-200 flex flex-col">
               <AksiVerifikasi
-                status={vTab.status}
-                catatan={vTab.catatan}
+                status={detail.verifikasi.status}
+                catatan={detail.verifikasi.catatan}
                 sibuk={sibuk}
                 galat={galatAksi}
                 peringatan={
-                  filteredGroups.some((g) => g.baris.some((b) => b.statusHonor === 'cek'))
+                  detail.grup.some((g) => g.baris.some((b) => b.statusHonor === 'cek'))
                     ? 'Ada kegiatan yang honornya belum bisa dihitung (data pendukung belum lengkap, mis. seminar proposal). Kegiatan itu belum masuk total. Periksa sebelum menyetujui.'
                     : null
                 }
-                ringkasan={`Verifikasi hanya untuk tab ${activeTab} dosen ini pada ${detail.semester.label}: bruto ${rp(tabBruto)}. Tab lain diverifikasi terpisah.`}
+                ringkasan={`Verifikasi mencakup seluruh honor Pendidikan + Penunjang dosen ini pada ${detail.semester.label}: bruto ${rp(
+                  detail.grup.reduce((a, g) => a + g.totalSubtotal, 0)
+                )}`}
                 onSetujui={() => putuskan('terverifikasi')}
                 onTolak={(alasan) => putuskan('ditolak', alasan)}
               />
@@ -511,6 +505,8 @@ export default function DataHonorPendidikanKeuangan() {
             </div>
           </div>
 
+          <div className="relative">
+          <LapisMemuat tampil={loading && filteredData.length > 0} />
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse min-w-max">
               <thead className="bg-white border-b border-slate-200">
@@ -528,8 +524,8 @@ export default function DataHonorPendidikanKeuangan() {
                   <tr>
                     <td colSpan="6" className="px-6 py-10 text-center text-slate-400 font-bold">
                       {loading
-                        ? 'Memuat data...'
-                        : `Tidak ada data untuk ${labelPeriode || 'periode ini'}. Jalankan sinkronisasi di Dashboard Admin Input.`}
+                        ? <div className="flex justify-center py-4"><Spinner /></div>
+                        : pesanDataKosong(labelPeriode, { awalan: 'Tidak ada data untuk' })}
                     </td>
                   </tr>
                 ) : (
@@ -572,7 +568,7 @@ export default function DataHonorPendidikanKeuangan() {
                       </td>
 
                       <td className="px-6 py-5 text-center">
-                        <BadgeVerifikasi label={item.displayStatus} />
+                        <BadgeVerifikasi label={item.statusVerifikasi} />
                       </td>
 
                       <td className="px-6 py-5 text-center">
@@ -580,12 +576,12 @@ export default function DataHonorPendidikanKeuangan() {
                           disabled={loadingDetail}
                           onClick={() => bukaDetail(item)}
                           className={`px-5 py-2 font-bold rounded-lg text-[13px] transition-all flex items-center gap-2 mx-auto shadow-sm active:scale-95 disabled:opacity-50 ${
-                            item.displayStatus === 'Terverifikasi'
+                            item.statusVerifikasi === 'Terverifikasi'
                               ? 'bg-white border border-slate-300 text-slate-600 hover:border-[#1687F5] hover:text-[#1687F5]'
                               : 'bg-[#1687F5] border border-[#1687F5] text-white hover:bg-blue-600'
                           }`}
                         >
-                          <i className="fa-regular fa-eye"></i> {item.displayStatus === 'Terverifikasi' ? 'Lihat' : 'Verifikasi'}
+                          <i className="fa-regular fa-eye"></i> {item.statusVerifikasi === 'Terverifikasi' ? 'Lihat' : 'Verifikasi'}
                         </button>
                       </td>
                     </tr>
@@ -593,6 +589,7 @@ export default function DataHonorPendidikanKeuangan() {
                 )}
               </tbody>
             </table>
+          </div>
           </div>
 
           {filteredData.length > 0 && (

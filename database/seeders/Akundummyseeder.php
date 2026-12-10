@@ -40,7 +40,7 @@ class AkunDummySeeder extends Seeder
             return;
         }
 
-        $password = (string) env('SEED_DUMMY_PASSWORD', 'Password123!');
+        $password = (string) env('SEED_DUMMY_PASSWORD', 'reza123');
         if (strlen($password) < 8) {
             $this->command->error('SEED_DUMMY_PASSWORD minimal 8 karakter.');
 
