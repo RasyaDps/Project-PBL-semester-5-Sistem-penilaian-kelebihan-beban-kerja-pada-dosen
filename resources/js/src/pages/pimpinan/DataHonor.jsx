@@ -204,6 +204,20 @@ export default function DataHonor() {
                 )}
               </div>
 
+              {detail.verifikasi.label === 'Ditolak' && (
+                <div className="mb-8 -mt-4 rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-red-700">
+                  <div className="text-[13px] font-bold uppercase tracking-wider mb-1">Alasan penolakan Keuangan</div>
+                  <p className="text-[15px] font-medium whitespace-pre-line">
+                    {detail.verifikasi.catatan || 'Keuangan tidak menuliskan alasan.'}
+                  </p>
+                  {detail.verifikasi.pada && (
+                    <p className="text-[12px] text-red-500 mt-1">
+                      Ditolak pada {new Date(detail.verifikasi.pada).toLocaleString('id-ID', { dateStyle: 'long', timeStyle: 'short' })}
+                    </p>
+                  )}
+                </div>
+              )}
+
               {/* KOTAK INFO DOSEN */}
               <div className="bg-white border border-slate-200 rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4 mb-8 shadow-sm">
                 <div className="flex flex-col">

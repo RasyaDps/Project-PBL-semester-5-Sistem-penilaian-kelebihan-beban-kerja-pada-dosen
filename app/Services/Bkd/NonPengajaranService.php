@@ -98,8 +98,10 @@ class NonPengajaranService
             }
         });
         // data sudah diverifikasi Keuangan tetapi honor berubah setelah ditarik ulang: status dikembalikan
-        if ($pesanVerifikasi = VerifikasiHonor::periksaUlang(VerifikasiHonor::NON_PENGAJARAN, $idSdm, $smt)) {
-            $hasil['pesan'][] = $pesanVerifikasi;
+        foreach ([VerifikasiHonor::NON_PENGAJARAN, VerifikasiHonor::PENUNJANG] as $jenisVerifikasi) {
+            if ($pesanVerifikasi = VerifikasiHonor::periksaUlang($jenisVerifikasi, $idSdm, $smt)) {
+                $hasil['pesan'][] = $pesanVerifikasi;
+            }
         }
         $hasil['jumlah'] = count($baris);
         $tanpa = count(array_filter($baris, fn ($r) => $r['id_aktivitas'] === null));

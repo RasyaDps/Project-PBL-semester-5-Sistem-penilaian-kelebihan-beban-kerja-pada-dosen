@@ -89,7 +89,8 @@ class HonorMingguan
                     'bandingCatatan' => $k['banding'] ?? null, 'beda' => (bool) ($k['beda'] ?? false),
                     'catatan' => $k['tarif'] === null && $berbayar > 0 ? $k['catatan_tarif'] : null,
                     'sesi' => array_map(fn ($s) => ['tanggal' => substr($s['tanggal'], 0, 10), 'jam' => $s['jam_kuliah'],
-                        'ruang' => $s['ruang'], 'metode' => $s['metode'], 'sks' => $s['sks']], $daftarSesi),
+                        'ruang' => $s['ruang'], 'metode' => $s['metode'], 'sks' => $s['sks'],
+                        'status' => $s['status'] ?? null], $daftarSesi),
                 ];
                 $w['sks'] += $k['sks'];
                 $w['wm'] += $k['wm'];

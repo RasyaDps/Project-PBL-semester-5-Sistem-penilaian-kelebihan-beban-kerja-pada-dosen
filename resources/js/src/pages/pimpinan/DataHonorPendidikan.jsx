@@ -120,7 +120,12 @@ export default function DataHonorPendidikanPimpinan() {
   // Logika filter: tiap dosen membawa daftar kegiatan dan bruto per tab
   const kunciTab = activeTab === 'Pendidikan' ? 'pendidikan' : 'penunjang';
   const filteredData = dataHonor
-    .map((item) => ({ ...item, displayKegiatan: item[kunciTab].kegiatan, displayBruto: item[kunciTab].bruto }))
+    .map((item) => ({
+      ...item,
+      displayKegiatan: item[kunciTab].kegiatan,
+      displayBruto: item[kunciTab].bruto,
+      displayStatus: kunciTab === 'pendidikan' ? item.statusVerifikasiPendidikan : item.statusVerifikasiPenunjang,
+    }))
     .filter((item) => {
       if (item.displayKegiatan.length === 0) return false;
       if (!item.nama.toLowerCase().includes(searchQuery.toLowerCase())) return false;
@@ -143,6 +148,7 @@ export default function DataHonorPendidikanPimpinan() {
   // ================= HALAMAN DETAIL =================
   if (viewDetail && detail) {
     const filteredGroups = detail.grup.filter((g) => g.tab === activeTab);
+    const vTab = detail.verifikasiKategori?.[kunciTab] || detail.verifikasi;
     const tabBruto = filteredGroups.reduce((acc, g) => acc + g.totalSubtotal, 0);
     const tabPph = Math.round((tabBruto * (detail.pphPersen || 0)) / 100);
     const tabNetto = tabBruto - tabPph;
@@ -163,7 +169,7 @@ export default function DataHonorPendidikanPimpinan() {
           <div className="mb-8">
             <div className="flex flex-wrap items-center gap-4 mb-2">
               <h1 className="text-[26px] font-extrabold text-black">Detail Honorarium — {detail.nama}</h1>
-              <BadgeVerifikasi label={detail.verifikasi.label} />
+              <BadgeVerifikasi label={vTab.label} />
             </div>
             <div className="flex flex-wrap items-center gap-3 text-slate-600 font-medium text-[15px]">
               <span>NIP. {detail.nip || '-'}</span>
@@ -174,8 +180,14 @@ export default function DataHonorPendidikanPimpinan() {
               <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
               <span>{detail.semester.label}</span>
             </div>
-            {detail.verifikasi.catatan && (
-              <p className="mt-2 text-[13px] text-slate-500">Catatan keuangan: {detail.verifikasi.catatan}</p>
+            {vTab.status === 'ditolak' && (
+              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-red-700">
+                <div className="text-[12px] font-bold uppercase tracking-wider mb-1">Alasan penolakan Keuangan ({activeTab})</div>
+                <p className="text-[14px] font-medium whitespace-pre-line">{vTab.catatan || 'Keuangan tidak menuliskan alasan.'}</p>
+              </div>
+            )}
+            {vTab.status !== 'ditolak' && vTab.catatan && (
+              <p className="mt-2 text-[13px] text-slate-500">Catatan keuangan ({activeTab}): {vTab.catatan}</p>
             )}
           </div>
 
@@ -417,7 +429,7 @@ export default function DataHonorPendidikanPimpinan() {
                       </td>
 
                       <td className="px-6 py-5 text-center">
-                        <BadgeVerifikasi label={item.statusVerifikasi} />
+                        <BadgeVerifikasi label={item.displayStatus} />
                       </td>
 
                       <td className="px-6 py-5 text-center">

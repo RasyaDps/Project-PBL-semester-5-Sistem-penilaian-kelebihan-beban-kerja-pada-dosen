@@ -78,13 +78,15 @@ class RekapHonorController extends Controller
     private function terverifikasi(string $jenis, string $smt): array
     {
         $out = [];
-        $rows = DB::table(VerifikasiHonor::tabel($jenis))->where('id_smt', $smt)->where('status', 'terverifikasi')
-            ->get(['id_sdm', 'bruto_saat_verifikasi']);
+        $rows = DB::table(VerifikasiHonor::tabel($jenis))->where('id_smt', $smt)->where('status', 'terverifikasi')->get();
         foreach ($rows as $r) {
+            // non-pengajaran: satu baris per kategori (Pendidikan / Penunjang); angkanya dijumlahkan per dosen
+            $jenisBaris = $jenis === VerifikasiHonor::PENGAJARAN ? $jenis : VerifikasiHonor::jenisDariKategori($r->kategori ?? null);
             // data lama tanpa bruto tersimpan: hitung dari data honor yang ada sekarang
-            $out[$r->id_sdm] = $r->bruto_saat_verifikasi !== null
+            $nilai = $r->bruto_saat_verifikasi !== null
                 ? (int) $r->bruto_saat_verifikasi
-                : VerifikasiHonor::bruto($jenis, $r->id_sdm, $smt);
+                : VerifikasiHonor::bruto($jenisBaris, $r->id_sdm, $smt);
+            $out[$r->id_sdm] = ($out[$r->id_sdm] ?? 0) + $nilai;
         }
 
         return $out;

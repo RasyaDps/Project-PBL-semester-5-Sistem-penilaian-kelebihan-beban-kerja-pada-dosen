@@ -33,7 +33,8 @@ class HonorNonPengajaranController extends Controller
             ->whereIn('p.id_sdm', $rows->keys())
             ->get($this->kolomPegawai(['p.nip', 'p.id_sdm', 'p.nama_pegawai']))
             ->keyBy('id_sdm');
-        $verifikasi = DB::table('verifikasi_honor_non_pengajaran')->where('id_smt', $smt)->pluck('status', 'id_sdm');
+        $verifikasi = DB::table('verifikasi_honor_non_pengajaran')->where('id_smt', $smt)->get(['id_sdm', 'kategori', 'status'])
+            ->groupBy('id_sdm')->map(fn ($g) => $g->pluck('status', 'kategori'));
 
         $data = [];
         foreach ($rows as $idSdm => $baris) {
@@ -70,7 +71,14 @@ class HonorNonPengajaranController extends Controller
                 'jurusan' => $p->program_studi ?? null,
                 'pendidikan' => $tab[HonorNonPengajaran::TAB_PENDIDIKAN],
                 'penunjang' => $tab[HonorNonPengajaran::TAB_PENUNJANG],
-                'statusVerifikasi' => LaporanHonor::labelVerifikasi($verifikasi->get($idSdm)),
+                'statusVerifikasiPendidikan' => LaporanHonor::labelVerifikasi($verifikasi->get($idSdm)['pendidikan'] ?? null),
+                'statusVerifikasiPenunjang' => LaporanHonor::labelVerifikasi($verifikasi->get($idSdm)['penunjang'] ?? null),
+                // gabungan (kompatibilitas): Ditolak bila salah satu ditolak; Terverifikasi bila semua kategori yang berdata sudah
+                'statusVerifikasi' => LaporanHonor::labelVerifikasi($this->gabungan(
+                    $verifikasi->get($idSdm) ?? collect(),
+                    [$tab[HonorNonPengajaran::TAB_PENDIDIKAN]['kegiatan'] ? 'pendidikan' : null,
+                     $tab[HonorNonPengajaran::TAB_PENUNJANG]['kegiatan'] ? 'penunjang' : null]
+                )),
             ];
         }
         usort($data, fn ($a, $b) => strcmp($a['nama'], $b['nama']));
@@ -113,7 +121,22 @@ class HonorNonPengajaranController extends Controller
         }
         $p = DB::table('pegawai as p')
             ->where('p.id_sdm', $idSdm)->first($this->kolomPegawai(['p.nip', 'p.nama_pegawai']));
-        $v = DB::table('verifikasi_honor_non_pengajaran')->where('id_sdm', $idSdm)->where('id_smt', $smt)->first();
+        $vBaris = DB::table('verifikasi_honor_non_pengajaran')->where('id_sdm', $idSdm)->where('id_smt', $smt)->get()->keyBy('kategori');
+        $kat = fn (string $k) => [
+            'status' => $vBaris->get($k)->status ?? 'belum',
+            'label' => LaporanHonor::labelVerifikasi($vBaris->get($k)->status ?? null),
+            'catatan' => $vBaris->get($k)->catatan ?? null,
+            'pada' => $vBaris->get($k)->diverifikasi_pada ?? null,
+        ];
+        $adaTab = ['pendidikan' => false, 'penunjang' => false];
+        foreach ($rows as $r) {
+            $tabR = HonorNonPengajaran::tab(HonorNonPengajaran::jenisKegiatan((array) $r));
+            $adaTab[$tabR === HonorNonPengajaran::TAB_PENUNJANG ? 'penunjang' : 'pendidikan'] = true;
+        }
+        $statusGabungan = $this->gabungan(
+            $vBaris->map(fn ($b) => $b->status),
+            array_keys(array_filter($adaTab))
+        );
         $pph = PajakHonor::persen(PajakHonor::golonganDosen($idSdm, $smt, $p->nip ?? null)); // PPh 21 menurut golongan dosen
 
         $grup = [];
@@ -140,14 +163,37 @@ class HonorNonPengajaranController extends Controller
             'jurusan' => $p->program_studi ?? null,
             'semester' => ['kode' => $smt, 'label' => SemesterHelper::label($smt)],
             'pphPersen' => $pph,
+            // per kategori: tiap tab punya status, catatan, dan waktu verifikasi sendiri
+            'verifikasiKategori' => ['pendidikan' => $kat('pendidikan'), 'penunjang' => $kat('penunjang')],
+            // gabungan (kompatibilitas halaman lama)
             'verifikasi' => [
-                'status' => $v->status ?? 'belum',
-                'label' => LaporanHonor::labelVerifikasi($v->status ?? null),
-                'catatan' => $v->catatan ?? null,
-                'pada' => $v->diverifikasi_pada ?? null,
+                'status' => $statusGabungan,
+                'label' => LaporanHonor::labelVerifikasi($statusGabungan),
+                'catatan' => ($vBaris->get('pendidikan')->catatan ?? null) ?: ($vBaris->get('penunjang')->catatan ?? null),
+                'pada' => $vBaris->get('pendidikan')->diverifikasi_pada ?? ($vBaris->get('penunjang')->diverifikasi_pada ?? null),
             ],
             'grup' => $grup,
         ]]);
+    }
+
+    /**
+     * Status gabungan dari status per kategori: ditolak bila salah satu ditolak; terverifikasi bila semua kategori
+     * yang punya data sudah terverifikasi; selain itu belum.
+     * @param \Illuminate\Support\Collection $status kategori => status
+     * @param array<int,string|null> $kategoriBerdata
+     */
+    private function gabungan($status, array $kategoriBerdata): string
+    {
+        $kategoriBerdata = array_values(array_filter($kategoriBerdata));
+        $daftar = array_map(fn ($k) => $status[$k] ?? 'belum', $kategoriBerdata);
+        if (in_array('ditolak', $daftar, true)) {
+            return 'ditolak';
+        }
+        if ($daftar && count(array_filter($daftar, fn ($s) => $s === 'terverifikasi')) === count($daftar)) {
+            return 'terverifikasi';
+        }
+
+        return 'belum';
     }
 
     private function baris(object $r): array

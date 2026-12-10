@@ -20,6 +20,30 @@ function Lencana({ teks }) {
 
 // Rekap honor mengajar per minggu untuk SATU dosen. Pakai idSdm (Pimpinan/Keuangan) atau saya (dosen login).
 // dataAwal hanya untuk pengujian.
+// Status realisasi sesi dari Academia (kolom status rencana-jadwal): "sesuai" = berjalan sesuai rencana.
+function BadgeRealisasi({ status }) {
+  if (!status) return null;
+  const t = String(status).toLowerCase();
+  let gaya = 'border-slate-300 bg-slate-50 text-slate-600';
+  let ikon = 'fa-circle-info';
+  if (t.includes('tidak') || t.includes('belum') || t.includes('batal') || t.includes('tolak')) {
+    gaya = 'border-red-200 bg-red-50 text-red-600';
+    ikon = 'fa-circle-xmark';
+  } else if (t.includes('sesuai') || t.includes('selesai') || t.includes('terlaksana') || t.includes('hadir')) {
+    gaya = 'border-green-300 bg-green-50 text-green-700';
+    ikon = 'fa-circle-check';
+  } else {
+    gaya = 'border-amber-200 bg-amber-50 text-amber-700';
+    ikon = 'fa-clock';
+  }
+  const label = String(status).charAt(0).toUpperCase() + String(status).slice(1);
+  return (
+    <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[11px] font-bold ${gaya}`}>
+      <i className={`fa-solid ${ikon}`}></i> {label}
+    </span>
+  );
+}
+
 export default function RekapHonorMingguan({ idSdm, smt, saya = false, dataAwal = null }) {
   const [data, setData] = useState(dataAwal);
   const [galat, setGalat] = useState('');
@@ -108,7 +132,9 @@ export default function RekapHonorMingguan({ idSdm, smt, saya = false, dataAwal 
             )}
             {data.banding.jumlahBeda > 0 && (
               <div className="mt-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-amber-800">
-                <div className="font-bold">{data.banding.jumlahBeda} kelas berbeda dengan BKD SISTER (SISTER yang dipakai)</div>
+                <div className="font-bold">{data.banding.jumlahBeda} kelas berbeda dengan BKD SISTER ({data.banding.sumber === 'sister'
+                    ? 'honor mengikuti SISTER'
+                    : 'honor tetap mengikuti status Academia, SISTER hanya pembanding'})</div>
                 <ul className="mt-1 list-disc pl-5 text-[12.5px]">
                   {data.banding.daftarBeda.map((b, i) => (
                     <li key={i}>
@@ -238,7 +264,10 @@ export default function RekapHonorMingguan({ idSdm, smt, saya = false, dataAwal 
                               <span className="font-bold text-slate-800">{tgl(s.tanggal)}</span>
                               <span>{s.jam || '-'}</span>
                             </div>
-                            {s.metode && <div className="text-[11px] uppercase tracking-wide text-slate-500">{s.metode}</div>}
+                            <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                              {s.metode && <span className="text-[11px] uppercase tracking-wide text-slate-500">{s.metode}</span>}
+                              <BadgeRealisasi status={s.status} />
+                            </div>
                           </div>
                         ))}
                       </td>

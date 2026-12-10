@@ -73,8 +73,10 @@ export default function HonorNonPengajaranDosen() {
   const stringPenjumlahan = grupTab.map((g) => rp(g.totalSubtotal)).join(' + ');
   const adaCek = grupTab.some((g) => g.baris.some((b) => b.statusHonor === 'cek'));
 
-  const terverifikasi = data?.verifikasi?.status === 'terverifikasi';
-  const ditolak = data?.verifikasi?.status === 'ditolak';
+  // status verifikasi Keuangan dipisah per tab (Pendidikan / Penunjang)
+  const vTab = data?.verifikasiKategori?.[activeTab === TAB_PENUNJANG ? 'penunjang' : 'pendidikan'] || data?.verifikasi;
+  const terverifikasi = vTab?.status === 'terverifikasi';
+  const ditolak = vTab?.status === 'ditolak';
 
   return (
     <div className="flex-1 w-full bg-[#f8fafc] font-sans p-8 relative">
@@ -147,9 +149,9 @@ export default function HonorNonPengajaranDosen() {
         {pesanError && (
           <div className="mb-4 rounded-xl border border-red-200 bg-red-50 text-red-600 text-[14px] font-medium px-4 py-3">{pesanError}</div>
         )}
-        {ditolak && data?.verifikasi?.catatan && (
+        {ditolak && vTab?.catatan && (
           <div className="mb-4 rounded-xl border border-red-200 bg-red-50 text-red-600 text-[14px] font-medium px-4 py-3">
-            Catatan Keuangan: {data.verifikasi.catatan}
+            Catatan Keuangan ({activeTab}): {vTab.catatan}
           </div>
         )}
 
