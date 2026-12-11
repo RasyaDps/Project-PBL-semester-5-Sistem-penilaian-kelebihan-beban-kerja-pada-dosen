@@ -1,3 +1,4 @@
+import { laporSesiHabis } from './sesiHabis';
 // API Dokumen Perdir. Unggah memakai multipart (FormData), jadi tidak memakai http.js yang selalu mengirim JSON.
 const BASE =
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) || '/api';
@@ -28,6 +29,7 @@ async function request(path, { method = 'GET', form = null } = {}) {
     body = null;
   }
   if (!res.ok) {
+    if (res.status === 401) laporSesiHabis();
     const errors = (body && body.errors) || {};
     const pertama = Object.values(errors)[0];
     throw Object.assign(new Error((Array.isArray(pertama) && pertama[0]) || (body && body.message) || `Permintaan gagal (${res.status}).`), {

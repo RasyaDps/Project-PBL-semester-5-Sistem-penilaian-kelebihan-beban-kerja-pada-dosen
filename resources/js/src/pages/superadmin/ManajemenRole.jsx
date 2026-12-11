@@ -285,15 +285,10 @@ export default function ManajemenRole() {
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState({});
   const [pesanForm, setPesanForm] = useState('');
-  const [sisterHasil, setSisterHasil] = useState(null); // null = belum dicari
-  const [sisterLoading, setSisterLoading] = useState(false);
-  const [sisterError, setSisterError] = useState('');
 
   const resetBantuan = () => {
     setErrors({});
     setPesanForm('');
-    setSisterHasil(null);
-    setSisterError('');
   };
 
   // --- FUNGSI AKSI ---
@@ -337,44 +332,6 @@ export default function ManajemenRole() {
     } catch (e) {
       setPesanError(e.message);
     }
-  };
-
-  // Tarik profil pegawai dari Academia memakai nama dan/atau NIP yang sudah diketik
-  const tarikDariSister = async () => {
-    setSisterError('');
-    setSisterHasil(null);
-    if (!formData.nama.trim() && !formData.nip.trim()) {
-      setSisterError('Isi nama atau NIP terlebih dahulu.');
-      return;
-    }
-    setSisterLoading(true);
-    try {
-      const hasil = await pegawaiApi.cariAcademia({ nama: formData.nama, nip: formData.nip });
-      if (hasil.length === 1 && (editData || !hasil[0].sudah_terdaftar)) {
-        pilihSister(hasil[0]);
-      } else {
-        setSisterHasil(hasil);
-      }
-    } catch (e) {
-      setSisterError(e.message);
-    } finally {
-      setSisterLoading(false);
-    }
-  };
-
-  const pilihSister = (d) => {
-    setFormData((prev) => ({
-      ...prev,
-      nama: d.nama || prev.nama,
-      nip: editData ? prev.nip : d.nip || prev.nip,
-      nidn: d.nidn || prev.nidn,
-      idSdm: d.id_sdm || '',
-      nuptk: d.nuptk || prev.nuptk,
-      statusPegawai: d.status_pegawai || '',
-      jenisSdm: d.jenis_sdm || '',
-      tipe: d.tipe || prev.tipe,
-    }));
-    setSisterHasil(null);
   };
 
   const toggleRole = (role) => {
@@ -708,92 +665,29 @@ export default function ManajemenRole() {
                 </div>
               )}
 
-              {/* Nama Lengkap */}
+              {/* Nama Lengkap (dikunci: diambil dari Academia, tidak bisa diubah) */}
               <div>
                 <label className="block text-[14px] font-bold text-slate-900 mb-2">Nama Lengkap</label>
                 <input
                   type="text"
                   value={formData.nama}
-                  onChange={(e) => setFormData({ ...formData, nama: e.target.value })}
-                  placeholder="Masukan nama lengkap beserta gelar"
-                  required
-                  className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-[14px] text-slate-800 focus:outline-none focus:border-[#1687F5] transition-all placeholder:text-slate-400 font-medium"
+                  readOnly
+                  aria-readonly="true"
+                  className="w-full border border-slate-300 rounded-xl px-4 py-3 text-[14px] text-slate-800 font-medium bg-slate-100 cursor-not-allowed focus:outline-none"
                 />
               </div>
 
-              {/* NIP & NIDN */}
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                <div>
-                  <label className="block text-[14px] font-bold text-slate-900 mb-2">NIP</label>
-                  <input
-                    type="text"
-                    value={formData.nip}
-                    onChange={(e) => setFormData({ ...formData, nip: e.target.value })}
-                    placeholder="Masukan NIP"
-                    required
-                    readOnly={!!editData}
-                    className={`w-full border border-slate-300 rounded-xl px-4 py-3 text-[14px] text-slate-800 focus:outline-none focus:border-[#1687F5] transition-all placeholder:text-slate-400 font-medium ${
-                      editData ? 'bg-slate-100 cursor-not-allowed' : 'bg-white'
-                    }`}
-                  />
-                </div>
-                <div>
-                  <label className="block text-[14px] font-bold text-slate-900 mb-2">NIDN</label>
-                  <input
-                    type="text"
-                    value={formData.nidn}
-                    onChange={(e) => setFormData({ ...formData, nidn: e.target.value })}
-                    placeholder="Masukan NIDN"
-                    className="w-full bg-white border border-slate-300 rounded-xl px-4 py-3 text-[14px] text-slate-800 focus:outline-none focus:border-[#1687F5] transition-all placeholder:text-slate-400 font-medium"
-                  />
-                </div>
+              {/* NIP (dikunci, selebar kolom nama) */}
+              <div>
+                <label className="block text-[14px] font-bold text-slate-900 mb-2">NIP</label>
+                <input
+                  type="text"
+                  value={formData.nip}
+                  readOnly
+                  aria-readonly="true"
+                  className="w-full border border-slate-300 rounded-xl px-4 py-3 text-[14px] text-slate-800 font-medium bg-slate-100 cursor-not-allowed focus:outline-none"
+                />
               </div>
-
-              {/* Tarik data dosen dari Academia (kunci: nama dan/atau NIP) */}
-              {(
-                <div className="rounded-xl border border-blue-100 bg-blue-50/40 p-4">
-                  <div className="flex items-center justify-between gap-4">
-                    <p className="text-[13px] text-slate-600 font-medium">
-                      {editData
-                        ? 'Perbarui data pegawai ini dari Academia (jabatan, golongan, prodi, kelompok, dan tugas tambahan ikut diperbarui saat disimpan).'
-                        : 'Isi nama dan/atau NIP di atas, lalu tarik data dosen dari Academia. Jabatan, golongan, prodi, dan kelompok terisi otomatis saat disimpan.'}
-                    </p>
-                    <button
-                      type="button"
-                      onClick={tarikDariSister}
-                      disabled={sisterLoading}
-                      className="shrink-0 px-4 py-2 bg-[#1687F5] hover:bg-blue-600 disabled:opacity-60 text-white font-bold rounded-lg text-[13px] flex items-center gap-2 transition-all"
-                    >
-                      <i className={`fa-solid ${sisterLoading ? 'fa-spinner fa-spin' : 'fa-cloud-arrow-down'}`}></i>
-                      Tarik dari Academia
-                    </button>
-                  </div>
-                  {sisterError && <p className="mt-2 text-[12px] text-red-500 font-bold">{sisterError}</p>}
-                  {sisterHasil && sisterHasil.length === 0 && (
-                    <p className="mt-2 text-[12px] text-slate-500 font-medium">Pegawai tidak ditemukan di Academia.</p>
-                  )}
-                  {sisterHasil && sisterHasil.length > 0 && (
-                    <ul className="mt-3 divide-y divide-slate-100 bg-white border border-slate-200 rounded-lg overflow-hidden">
-                      {sisterHasil.map((d, i) => (
-                        <li key={i}>
-                          <button
-                            type="button"
-                            disabled={d.sudah_terdaftar && !editData}
-                            onClick={() => pilihSister(d)}
-                            className="w-full text-left px-4 py-2.5 hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            <div className="text-[13px] font-bold text-slate-800">{d.nama}</div>
-                            <div className="text-[12px] text-slate-500">
-                              NIP. {d.nip || '-'} · {d.status_pegawai || '-'}
-                              {d.sudah_terdaftar && ' · sudah terdaftar'}
-                            </div>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </div>
-              )}
 
               {/* Hak Akses Cards */}
               <div>

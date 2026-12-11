@@ -27,6 +27,12 @@ class SsoController extends Controller
         if (!config('sso.enabled') || !config('sso.client_id')) {
             return $this->gagal('Login SSO belum dikonfigurasi (SSO_CLIENT_ID kosong).');
         }
+        // Cookie tidak dibagi antar-host (localhost, 127.0.0.1, dan nama virtual host dianggap berbeda).
+        // CAS selalu mengembalikan browser ke host pada SSO_REDIRECT_URI, jadi alur harus dimulai di host yang sama;
+        // kalau tidak, cookie "sso_bind" tidak terbaca saat callback dan login ditolak. Pindahkan dulu ke host itu.
+        if ($pindah = $this->urlHostCallback($request)) {
+            return redirect()->away($pindah);
+        }
         try {
             $ep = $this->endpoint();
         } catch (\Throwable $e) {
@@ -73,6 +79,13 @@ class SsoController extends Controller
             return $this->gagal('SSO menolak permintaan: ' . $request->query('error_description', $request->query('error')));
         }
         if (!$simpan) {
+            if (!$request->hasCookie('sso_bind')) {
+                $host = parse_url((string) config('sso.redirect_uri'), PHP_URL_HOST) ?: $request->getHost();
+
+                return $this->gagal('Cookie login SSO tidak terbaca. Buka aplikasi lewat alamat ' . $host
+                    . ' (sama dengan alamat callback SSO), bukan lewat alamat lain, lalu ulangi login.');
+            }
+
             return $this->gagal('Sesi login SSO tidak valid atau kedaluwarsa. Silakan ulangi dari halaman login.');
         }
         $kode = (string) $request->query('code', '');
@@ -136,6 +149,24 @@ class SsoController extends Controller
     }
 
     // ------------------------------------------------------------------ bagian dalam
+
+    /**
+     * Bila host permintaan berbeda dari host SSO_REDIRECT_URI, kembalikan URL yang sama di host callback
+     * (skema dan port mengikuti redirect_uri); bila sudah sama, null. Port tidak dibandingkan karena cookie tidak
+     * membedakan port. Parameter sso_host mencegah pengalihan berulang bila host tetap tidak cocok (mis. di balik proxy).
+     */
+    private function urlHostCallback(Request $request): ?string
+    {
+        $tujuan = parse_url((string) config('sso.redirect_uri'));
+        $hostTujuan = strtolower((string) ($tujuan['host'] ?? ''));
+        if ($hostTujuan === '' || strtolower($request->getHost()) === $hostTujuan || $request->query('sso_host')) {
+            return null;
+        }
+        $dasar = ($tujuan['scheme'] ?? 'http') . '://' . $hostTujuan . (isset($tujuan['port']) ? ':' . $tujuan['port'] : '');
+        $query = $request->query() + ['sso_host' => 1];
+
+        return $dasar . $request->getPathInfo() . '?' . http_build_query($query);
+    }
 
     private function gagal(string $pesan): RedirectResponse
     {

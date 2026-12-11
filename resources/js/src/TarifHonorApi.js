@@ -1,3 +1,4 @@
+import { laporSesiHabis } from './sesiHabis';
 // API Master Tarif SKS. Berdiri sendiri: tidak membutuhkan http.js.
 // Base URL: VITE_API_URL (default '/api'). Login: sesi (cookie) Laravel.
 const BASE =
@@ -39,6 +40,7 @@ async function request(path, options = {}) {
     body = null;
   }
   if (!res.ok) {
+    if (res.status === 401) laporSesiHabis();
     const err = new Error((body && body.message) || `Permintaan gagal (${res.status}).`);
     err.status = res.status;
     err.errors = (body && body.errors) || {};

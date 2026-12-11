@@ -1,3 +1,4 @@
+import { formatWaktu } from '../../waktu';
 import { useState, useEffect } from 'react';
 import { honorApi } from '../../HonorApi';
 import { tarifHonorApi } from '../../tarifHonorApi';
@@ -14,15 +15,6 @@ const GAYA_STATUS = {
   gagal: { label: 'Gagal', ok: false },
   dibatalkan: { label: 'Dibatalkan', ok: false, kuning: true },
 };
-
-const formatWaktu = (iso) => {
-  if (!iso) return '-';
-  const d = new Date(String(iso).replace(' ', 'T'));
-  if (Number.isNaN(d.getTime())) return String(iso);
-  return d.toLocaleDateString('id-ID', { year: 'numeric', month: 'long', day: 'numeric' }) +
-    ', ' + d.toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' }).replace('.', ':');
-};
-
 function KartuStat({ ikon, warna, latar, nilai, label, sub, putar = false }) {
   return (
     <div className="bg-white rounded-[20px] p-6 flex items-center gap-5 border border-slate-200 shadow-sm transition-transform hover:-translate-y-1 hover:shadow-md cursor-default min-w-0">

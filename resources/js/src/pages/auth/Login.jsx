@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { authApi } from '../../AuthApi';
 import { simpanSesi, perbaruiUser, sudahLogin, tujuanSetelahLogin } from '../../Auth';
 
@@ -148,6 +148,16 @@ export default function Login() {
             >
               {loading ? 'Memproses...' : 'Masuk'}
             </button>
+
+            {/* Kembali ke halaman awal (pilihan login SSO / login biasa) */}
+            <Link
+              to="/landing"
+              onClick={(e) => loading && e.preventDefault()}
+              className="group -mt-2 inline-flex items-center justify-center gap-2 self-center text-[14.5px] font-semibold text-slate-500 hover:text-[#1a6ebd] transition-colors"
+            >
+              <i className="fa-solid fa-arrow-left text-[13px] transition-transform duration-200 group-hover:-translate-x-1"></i>
+              Kembali
+            </Link>
           </form>
         </div>
 

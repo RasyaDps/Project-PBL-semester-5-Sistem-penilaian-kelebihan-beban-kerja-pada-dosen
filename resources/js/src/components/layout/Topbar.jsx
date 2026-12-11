@@ -57,11 +57,7 @@ export default function Topbar() {
       <div className="flex items-center gap-8">
         
         {/* Notifikasi Lonceng */}
-        <div className="relative cursor-pointer hover:scale-110 transition-transform">
-          <i className="fa-regular fa-bell text-[26px] text-slate-700"></i>
-          {/* Titik Merah Notifikasi */}
-          <div className="absolute top-0 right-0 w-3 h-3 bg-red-500 rounded-full border-2 border-white"></div>
-        </div>
+        
         
         {/* Pembatas / Divider vertical */}
         <div className="w-[2px] h-10 bg-slate-200"></div>

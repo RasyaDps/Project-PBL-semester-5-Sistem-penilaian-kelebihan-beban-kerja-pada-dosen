@@ -1,3 +1,4 @@
+import { laporSesiHabis } from './sesiHabis';
 // API Master Tarif Non-Pengajaran. Berdiri sendiri, sama pola dengan tarifHonorApi.js.
 const BASE =
   (typeof import.meta !== 'undefined' && import.meta.env && import.meta.env.VITE_API_URL) || '/api';
@@ -34,6 +35,7 @@ async function request(path, options = {}) {
     body = null;
   }
   if (!res.ok) {
+    if (res.status === 401) laporSesiHabis();
     const err = new Error((body && body.message) || `Permintaan gagal (${res.status}).`);
     err.status = res.status;
     err.errors = (body && body.errors) || {};

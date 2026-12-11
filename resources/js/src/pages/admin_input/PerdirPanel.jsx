@@ -1,3 +1,4 @@
+import { formatWaktuSingkat } from '../../waktu';
 import React, { useEffect, useState, useCallback } from 'react';
 import { perdirApi } from '../../perdirApi';
 import { konfirmasi, beritahu } from '../../Dialog';
@@ -16,10 +17,7 @@ const tgl = (v) => {
   const d = new Date(String(v).replace(' ', 'T'));
   return isNaN(d) ? String(v) : d.toLocaleDateString('id-ID', { day: '2-digit', month: 'long', year: 'numeric' });
 };
-const waktu = (v) => {
-  const d = new Date(String(v).replace(' ', 'T'));
-  return isNaN(d) ? String(v || '-') : d.toLocaleString('id-ID', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
-};
+const waktu = (v) => formatWaktuSingkat(v);
 const ukuran = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
 
 export default function PerdirPanel({ hanyaLihat = false }) {

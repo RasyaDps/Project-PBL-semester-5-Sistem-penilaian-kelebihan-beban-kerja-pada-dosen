@@ -1,3 +1,4 @@
+import { laporSesiHabis } from './sesiHabis';
 // Pemanggil API Laravel untuk manajemen pengguna.
 // Base URL: VITE_API_URL di .env frontend (mis. http://localhost:8000/api), default '/api'.
 // Login: sesi (cookie) Laravel.
@@ -40,6 +41,7 @@ async function request(path, options = {}) {
     body = null;
   }
   if (!res.ok) {
+    if (res.status === 401) laporSesiHabis();
     const err = new Error((body && body.message) || `Permintaan gagal (${res.status}).`);
     err.status = res.status;
     err.errors = (body && body.errors) || {};
@@ -51,10 +53,6 @@ async function request(path, options = {}) {
 export const pegawaiApi = {
   daftar: async () => (await request('/pegawai')).data,
   role: async () => (await request('/roles')).data,
-  cariSister: async ({ nama, nip }) =>
-    (await request('/pegawai/cari-sister', { method: 'POST', body: JSON.stringify({ nama, nip }) })).data,
-  cariAcademia: async ({ nama, nip }) =>
-    (await request('/pegawai/cari-academia', { method: 'POST', body: JSON.stringify({ nama, nip }) })).data,
   ubah: (nip, payload) =>
     request(`/pegawai/${encodeURIComponent(nip)}`, { method: 'PUT', body: JSON.stringify(payload) }),
   // tarik pegawai dari Academia: satu halaman daftar, lalu satu pegawai per permintaan
