@@ -57,6 +57,8 @@ class TarifHonorController extends Controller
         $pesan = "Tarif ditarik dari Academia: {$h['tersimpan']} tersimpan, {$h['dihapus']} data lama dihapus"
             . ($h['dilewati'] ? ", {$h['dilewati']} baris dilewati (data tidak lengkap)" : '') . '.';
 
+        $pesan .= $this->hitungUlangHonor();
+
         return response()->json(['message' => $pesan] + $h);
     }
 
@@ -74,6 +76,12 @@ class TarifHonorController extends Controller
         ]]);
     }
 
+    /** Honor pengajaran yang sudah tersimpan TIDAK ikut berubah; tarif baru dipakai setelah data pengajaran ditarik ulang. */
+    private function hitungUlangHonor(): string
+    {
+        return ' Honor pengajaran yang sudah tersimpan belum berubah; tarik ulang data pengajaran untuk memakai tarif ini.';
+    }
+
     /** POST /api/tarif-honor */
     public function store(Request $request): JsonResponse
     {
@@ -84,7 +92,7 @@ class TarifHonorController extends Controller
 
         $id = DB::table('tarif_honor')->insertGetId($d + ['created_at' => now(), 'updated_at' => now()]);
 
-        return response()->json(['message' => 'Tarif berhasil ditambahkan.', 'data' => $this->satu($id)], 201);
+        return response()->json(['message' => 'Tarif berhasil ditambahkan.' . $this->hitungUlangHonor(), 'data' => $this->satu($id)], 201);
     }
 
     /**
@@ -108,7 +116,7 @@ class TarifHonorController extends Controller
             'updated_at' => now(),
         ]);
 
-        return response()->json(['message' => 'Tarif berhasil diperbarui.', 'data' => $this->satu($id)]);
+        return response()->json(['message' => 'Tarif berhasil diperbarui.' . $this->hitungUlangHonor(), 'data' => $this->satu($id)]);
     }
 
     /** DELETE /api/tarif-honor/{id} */
@@ -117,7 +125,7 @@ class TarifHonorController extends Controller
         $hapus = DB::table('tarif_honor')->where('id', $id)->delete();
 
         return $hapus
-            ? response()->json(['message' => 'Tarif dihapus.'])
+            ? response()->json(['message' => 'Tarif dihapus.' . $this->hitungUlangHonor()])
             : response()->json(['message' => 'Tarif tidak ditemukan.'], 404);
     }
 

@@ -163,6 +163,7 @@ class HonorNonPengajaranController extends Controller
             'jurusan' => $p->program_studi ?? null,
             'semester' => ['kode' => $smt, 'label' => SemesterHelper::label($smt)],
             'pphPersen' => $pph,
+            'simpulanBkd' => $this->simpulanBkd($idSdm, $smt),
             // per kategori: tiap tab punya status, catatan, dan waktu verifikasi sendiri
             'verifikasiKategori' => ['pendidikan' => $kat('pendidikan'), 'penunjang' => $kat('penunjang')],
             // gabungan (kompatibilitas halaman lama)
@@ -209,6 +210,18 @@ class HonorNonPengajaranController extends Controller
                 break;
             }
         }
+        // judul BKD sering tidak memuat nama (mis. PKL/Magang: judul proyek). Bila baris sudah dipasangkan ke aktivitas
+        // bimbingan, pakai nama mahasiswa dari aktivitas itu (nama sama dihitung sekali).
+        if ($nama === null && $r->id_katgiat !== '110601' && $r->cara_cocok && $mahasiswa) {
+            $unik = [];
+            foreach ($mahasiswa as $m) {
+                $n = trim((string) ($m['nama'] ?? ''));
+                if ($n !== '') {
+                    $unik[mb_strtoupper($n)] = $n;
+                }
+            }
+            $nama = $unik ? implode('; ', array_values($unik)) : null;
+        }
         $jumlah = $r->id_katgiat === '110601' ? max(1, (int) $r->jumlah_mahasiswa) : 1;
         if ($nama === null && $r->id_katgiat === '110601' && $r->jumlah_mahasiswa) {
             $nama = $r->jumlah_mahasiswa . ' mahasiswa (satu kelas)';
@@ -235,6 +248,9 @@ class HonorNonPengajaranController extends Controller
             'statusHonor' => $r->status_honor,
             'catatan' => $r->catatan_honor,
             'urutanDosen' => $r->urutan_dosen,
+            // peran dosen (kategori_dosen dari SISTER): hanya untuk pembimbing tesis/skripsi/TA dan penguji
+            'kategoriDosen' => in_array((string) $r->id_katgiat, ['110501', '110502', '110402', '110406', '110403', '110407', '110404', '110408'], true)
+                ? ($r->kategori_dosen ?: null) : null,
         ];
     }
 
@@ -242,5 +258,26 @@ class HonorNonPengajaranController extends Controller
     private function kolomPegawai(array $dasar): array
     {
         return array_merge($dasar, ['p.jabatan_fungsional', 'p.golongan', 'p.program_studi']);
+    }
+
+    /** Simpulan asesor BKD SISTER (dari bkd_laporan_sister) untuk badge di header detail. */
+    private function simpulanBkd(string $idSdm, string $smt): array
+    {
+        try {
+            $l = DB::table('bkd_laporan_sister')->where('id_sdm', $idSdm)->where('id_smt', $smt)->first();
+        } catch (\Throwable $e) {
+            $l = null;
+        }
+        if (!$l) {
+            return ['kode' => 'belum', 'label' => 'Belum ditarik'];
+        }
+        if (!$l->ada_laporan) {
+            return ['kode' => 'tidak_ada', 'label' => 'Laporan tidak ada'];
+        }
+        $k = strtoupper(trim((string) $l->simpulan_asesor));
+
+        return $k === 'M'
+            ? ['kode' => 'm', 'label' => 'M']
+            : ['kode' => 'bukan_m', 'label' => $k !== '' ? $k : 'Kosong'];
     }
 }

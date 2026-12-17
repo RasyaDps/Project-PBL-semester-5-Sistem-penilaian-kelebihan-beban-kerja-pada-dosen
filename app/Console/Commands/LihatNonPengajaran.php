@@ -28,11 +28,15 @@ class LihatNonPengajaran extends Command
 
     /** id_katgiat dari endpoint /bkd/ajar yang dicari */
     private const KAT_AJAR = [
-        110402 => 'Pembimbing tesis (utama/pendamping)',
-        110403 => 'Pembimbing skripsi/TA',
+        110402 => 'Pembimbing utama tesis',
+        110406 => 'Pembimbing pendamping tesis',
+        110403 => 'Pembimbing skripsi (utama, urutan 1)',
+        110407 => 'Pembimbing skripsi (pendamping, urutan 2)',
+        110404 => 'Pembimbing TA (utama, urutan 1)',
+        110408 => 'Pembimbing TA (pendamping, urutan 2)',
         110300 => 'Pembimbing PKL/magang',
-        110501 => 'Penguji tesis',
-        110502 => 'Penguji skripsi/TA (dugaan; di catatan tertulis 11050,)',
+        110501 => 'Ketua penguji (tesis/skripsi/TA, jenis dari kolom jenis)',
+        110502 => 'Anggota penguji (tesis/skripsi/TA, jenis dari kolom jenis)',
         110601 => 'Pembimbing akademik',
     ];
     private const KAT_TUNJANG = [141100 => 'Seminar proposal tesis/skripsi'];

@@ -31,6 +31,24 @@ function BadgeVerifikasi({ label }) {
   );
 }
 
+// Badge simpulan asesor BKD SISTER (M = memenuhi); selain M honor non-pengajaran ditahan
+const BadgeSimpulanBkd = ({ simpulan }) => {
+  if (!simpulan) return null;
+  const gaya = {
+    m: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+    bukan_m: 'bg-amber-50 text-amber-700 border-amber-200',
+    tidak_ada: 'bg-amber-50 text-amber-700 border-amber-200',
+    belum: 'bg-slate-100 text-slate-500 border-slate-200',
+  }[simpulan.kode] || 'bg-slate-100 text-slate-500 border-slate-200';
+  const teks = simpulan.kode === 'm' ? 'BKD SISTER: M'
+    : simpulan.kode === 'bukan_m' ? `BKD SISTER: ${simpulan.label}, honor ditahan`
+    : simpulan.kode === 'tidak_ada' ? 'BKD SISTER: laporan tidak ada, honor ditahan'
+    : 'BKD SISTER: belum ditarik';
+  return (
+    <span className={`inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold border ${gaya}`}>{teks}</span>
+  );
+};
+
 export default function DataHonorPendidikanPimpinan() {
   // Filter atas
   const [semester, setSemester] = useState([]);
@@ -122,7 +140,12 @@ export default function DataHonorPendidikanPimpinan() {
   // Logika filter: tiap dosen membawa daftar kegiatan dan bruto per tab
   const kunciTab = activeTab === 'Pendidikan' ? 'pendidikan' : 'penunjang';
   const filteredData = dataHonor
-    .map((item) => ({ ...item, displayKegiatan: item[kunciTab].kegiatan, displayBruto: item[kunciTab].bruto }))
+    .map((item) => ({
+      ...item,
+      displayKegiatan: item[kunciTab].kegiatan,
+      displayBruto: item[kunciTab].bruto,
+      displayStatus: kunciTab === 'pendidikan' ? item.statusVerifikasiPendidikan : item.statusVerifikasiPenunjang,
+    }))
     .filter((item) => {
       if (item.displayKegiatan.length === 0) return false;
       if (!item.nama.toLowerCase().includes(searchQuery.toLowerCase())) return false;
@@ -145,6 +168,7 @@ export default function DataHonorPendidikanPimpinan() {
   // ================= HALAMAN DETAIL =================
   if (viewDetail && detail) {
     const filteredGroups = detail.grup.filter((g) => g.tab === activeTab);
+    const vTab = detail.verifikasiKategori?.[kunciTab] || detail.verifikasi;
     const tabBruto = filteredGroups.reduce((acc, g) => acc + g.totalSubtotal, 0);
     const tabPph = Math.round((tabBruto * (detail.pphPersen || 0)) / 100);
     const tabNetto = tabBruto - tabPph;
@@ -165,7 +189,8 @@ export default function DataHonorPendidikanPimpinan() {
           <div className="mb-8">
             <div className="flex flex-wrap items-center gap-4 mb-2">
               <h1 className="text-[26px] font-extrabold text-black">Detail Honorarium — {detail.nama}</h1>
-              <BadgeVerifikasi label={detail.verifikasi.label} />
+              <BadgeVerifikasi label={vTab.label} />
+              <BadgeSimpulanBkd simpulan={detail.simpulanBkd} />
             </div>
             <div className="flex flex-wrap items-center gap-3 text-slate-600 font-medium text-[15px]">
               <span>NIP. {detail.nip || '-'}</span>
@@ -176,8 +201,14 @@ export default function DataHonorPendidikanPimpinan() {
               <span className="w-1.5 h-1.5 rounded-full bg-slate-400"></span>
               <span>{detail.semester.label}</span>
             </div>
-            {detail.verifikasi.catatan && (
-              <p className="mt-2 text-[13px] text-slate-500">Catatan keuangan: {detail.verifikasi.catatan}</p>
+            {vTab.status === 'ditolak' && (
+              <div className="mt-3 rounded-xl border border-red-200 bg-red-50 px-5 py-3 text-red-700">
+                <div className="text-[12px] font-bold uppercase tracking-wider mb-1">Alasan penolakan Keuangan ({activeTab})</div>
+                <p className="text-[14px] font-medium whitespace-pre-line">{vTab.catatan || 'Keuangan tidak menuliskan alasan.'}</p>
+              </div>
+            )}
+            {vTab.status !== 'ditolak' && vTab.catatan && (
+              <p className="mt-2 text-[13px] text-slate-500">Catatan keuangan ({activeTab}): {vTab.catatan}</p>
             )}
           </div>
 
@@ -193,6 +224,7 @@ export default function DataHonorPendidikanPimpinan() {
                     <thead className="bg-[#f8fafc] border-b border-slate-200 text-slate-700">
                       <tr>
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px]">NAMA KEGIATAN</th>
+                        {group.baris.some((r) => r.kategoriDosen) && <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px]">KATEGORI</th>}
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px]">JUDUL</th>
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px]">NAMA MAHASISWA</th>
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px] text-center">SKS</th>
@@ -205,6 +237,7 @@ export default function DataHonorPendidikanPimpinan() {
                       {group.baris.map((row, rIdx) => (
                         <tr key={rIdx} className="hover:bg-slate-50/50 align-top">
                           <td className="px-5 py-3 font-bold text-slate-800 w-[18%]">{group.jenis}</td>
+                          {group.baris.some((r) => r.kategoriDosen) && <td className="px-5 py-3">{row.kategoriDosen || '-'}</td>}
                           <td className="px-5 py-3 w-[27%]">{row.judul || '-'}</td>
                           <td className="px-5 py-3">{row.mahasiswa || '-'}</td>
                           <td className="px-5 py-3 text-center">{row.sks ?? '-'}</td>
@@ -223,7 +256,7 @@ export default function DataHonorPendidikanPimpinan() {
                     </tbody>
                     <tfoot className="bg-[#f8fafc] border-t border-slate-200 text-slate-800 font-bold">
                       <tr>
-                        <td colSpan="2" className="px-5 py-4 text-[14px]">Total</td>
+                        <td colSpan={group.baris.some((r) => r.kategoriDosen) ? 3 : 2} className="px-5 py-4 text-[14px]">Total</td>
                         <td className="px-5 py-4 text-left">{group.totalMahasiswa}</td>
                         <td colSpan="3"></td>
                         <td className="px-5 py-4 text-right text-[14px]">{rp(group.totalSubtotal)}</td>
@@ -421,7 +454,7 @@ export default function DataHonorPendidikanPimpinan() {
                       </td>
 
                       <td className="px-6 py-5 text-center">
-                        <BadgeVerifikasi label={item.statusVerifikasi} />
+                        <BadgeVerifikasi label={item.displayStatus} />
                       </td>
 
                       <td className="px-6 py-5 text-center">

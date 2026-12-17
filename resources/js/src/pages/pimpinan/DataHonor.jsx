@@ -86,6 +86,21 @@ const LABEL_KATEGORI = {
 
 const PER_HALAMAN = 10;
 
+// Badge simpulan asesor BKD SISTER (M = memenuhi); data dari detail.banding
+const BadgeSimpulanBkd = ({ banding }) => {
+  if (!banding || banding.status === 'nonaktif') return null;
+  const peta = {
+    memenuhi: ['bg-emerald-50 text-emerald-700 border-emerald-200', 'BKD SISTER: M'],
+    tidak_memenuhi: ['bg-amber-50 text-amber-700 border-amber-200', `BKD SISTER: ${banding.simpulan || 'kosong'} (bukan M)`],
+    tidak_ada_laporan: ['bg-amber-50 text-amber-700 border-amber-200', 'BKD SISTER: laporan tidak ada'],
+    belum_ditarik: ['bg-slate-100 text-slate-500 border-slate-200', 'BKD SISTER: belum ditarik'],
+  };
+  const [gaya, teks] = peta[banding.status] || peta.belum_ditarik;
+  return (
+    <span className={`inline-flex items-center px-3 py-1 rounded-full text-[11px] font-bold border ${gaya}`}>{teks}</span>
+  );
+};
+
 export default function DataHonor() {
   const [semester, setSemester] = useState([]);
   const [selectedSemester, setSelectedSemester] = useState('');
@@ -187,6 +202,7 @@ export default function DataHonor() {
                   <p className="text-[16px] text-slate-600 font-medium">
                     Pemeriksaan detail komponen SKS untuk <span className="font-bold text-black">{detail.nama}</span> pada periode {detail.semester.label}
                   </p>
+                  <div className="mt-2"><BadgeSimpulanBkd banding={detail.banding} /></div>
                 </div>
                 {detail.verifikasi.label === 'Terverifikasi' ? (
                   <div className="flex items-center gap-2 text-green-700 bg-green-50 px-4 py-2 rounded-lg border border-green-300">

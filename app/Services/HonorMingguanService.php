@@ -86,6 +86,12 @@ class HonorMingguanService
             }
         });
         $hasil['sesi'] = count($sesi);
+        // bekukan hasil hitung (tarif, SKS berbayar, honor) memakai tarif dan distribusi saat ini
+        try {
+            self::simpanHasil($idSdm, $smt);
+        } catch (\Throwable $e) {
+            $hasil['pesan'][] = 'Hasil honor belum tersimpan (jalankan php artisan migrate): ' . $e->getMessage();
+        }
         if (!$sesi) {
             $hasil['pesan'][] = 'Tidak ada sesi jadwal atas nama dosen ini di Academia.';
         }
@@ -187,7 +193,7 @@ class HonorMingguanService
     }
 
     /** null bila dosen belum punya data distribusi/jadwal pada semester itu. */
-    public static function rekap(string $idSdm, string $smt, float $pph, ?string $mulai = null): ?array
+    public static function rekap(string $idSdm, string $smt, float $pph, ?string $mulai = null, bool $langsung = false): ?array
     {
         $distribusi = DB::table('distribusi_sks')->where('id_sdm', $idSdm)->where('id_tahun_akademik', $smt)->get();
         if ($distribusi->isEmpty()) {
@@ -196,46 +202,14 @@ class HonorMingguanService
         $mulai = $mulai ?: self::tanggalMulai($smt);
         $p = DB::table('pegawai')->where('id_sdm', $idSdm)->first(['nip', 'nama_pegawai', 'jabatan_fungsional', 'golongan', 'program_studi']);
         $nip = $p->nip ?? null;
-        $jenis = HonorKelasService::jenisDosen($nip);
 
-        // jabfung & golongan: snapshot semester itu bila ada, lalu data pegawai
-        $snap = DB::table('dosen_semester')->where('id_sdm', $idSdm)->where('id_smt', $smt)->first(['jabatan_fungsional', 'golongan']);
-        $jab = ($snap->jabatan_fungsional ?? null) ?: ($p->jabatan_fungsional ?? null);
-        $gol = ($snap->golongan ?? null) ?: ($p->golongan ?? null);
+        $d = ($langsung ? null : self::muatHasil($idSdm, $smt)) ?? self::hitungLangsung($idSdm, $smt, $p, $distribusi);
+        $jenis = $d['jenis'];
+        $jab = $d['jab'];
+        $gol = $d['gol'];
+        $kelas = $d['kelas'];
+        $banding = $d['banding'];
         $pph = \App\Services\Bkd\PajakHonor::persen($gol, $pph); // PPh 21 menurut golongan; param = tarif cadangan
-
-        $indeks = $jenis === 'tetap' ? HonorKelasService::muatTarif() : [];
-        $kelas = [];
-        foreach ($distribusi as $r) {
-            $tarif = null;
-            $catatan = null;
-            if ($jenis !== 'tetap') {
-                $catatan = $jenis === 'partime' ? 'dosen part-time: honor mengikuti kontrak' : 'NIP tidak ada di data pegawai: honor tidak dihitung';
-            } elseif (!$jab) {
-                $catatan = 'jabatan fungsional dosen belum ada';
-            } else {
-                [$tarif, $catatan] = PenentuStatusKelas::cariTarifDistribusi($indeks, $r, $jab, $gol);
-                $catatan = $tarif === null ? ($catatan ?: "tarif {$r->nama_jenis_kelas} / $jab belum ada") : null;
-            }
-            $kelas[] = [
-                'kunci' => HonorMingguan::kunci($r->id_program_studi, $r->id_matkul, $r->nama_kelas),
-                'mata_kuliah' => $r->nama_matkul, 'kelas' => $r->nama_kelas, 'jenis_kelas' => $r->nama_jenis_kelas,
-                'prodi' => $r->nama_program_studi, 'jurusan' => $r->nama_jurusan ?? null, 'sks' => (float) $r->sks, 'wm' => (float) $r->wm,
-                's100' => (float) $r->kelebihan_sks_100, 's50' => (float) $r->kelebihan_sks_50,
-                'tdk' => (float) $r->kelebihan_tidak_dibayar, 'tarif' => $tarif !== null ? (float) $tarif : null,
-                'catatan_tarif' => $catatan,
-            ];
-        }
-        // BKD akhir SISTER sebagai acuan status (SISTER menang bila berbeda dari Academia)
-        $banding = ['status' => 'nonaktif', 'simpulan' => null, 'jumlahBeda' => 0, 'pesan' => [], 'daftarBeda' => []];
-        if (config('honor.banding_sister', true)) {
-            [$lapSister, $ajarSister] = \App\Services\Bkd\BandingSister::muat($idSdm, $smt);
-            [$kelas, $banding] = \App\Services\Bkd\BandingSister::terapkan(
-                $kelas, $lapSister, $ajarSister, $indeks ?: null, fn () => [$jab, $gol],
-                (bool) config('honor.tahan_bila_bkd_belum_m', false),
-                config('honor.status_sumber', 'academia') === 'sister'
-            );
-        }
         $sesi = array_map(fn ($s) => (array) $s, DB::table('academia_sesi')->where('id_sdm', $idSdm)->where('id_smt', $smt)->get()->all());
         foreach ($sesi as &$s) {
             $s['kunci'] = $s['kunci_kelas'];
@@ -272,5 +246,163 @@ class HonorMingguanService
             'jabatanFungsional' => $jab, 'golongan' => $gol, 'tanggalMulai' => $mulai, 'pphPersen' => $pph,
             'jumlahKelas' => count($kelas), 'adaSesi' => (bool) $sesi, 'banding' => $banding,
         ] + $hasil;
+    }
+
+    // ------------------------------------------------------------------ hasil tersimpan
+
+    /** Perhitungan langsung dari distribusi_sks + tarif_honor + banding SISTER (tanpa membaca hasil tersimpan). */
+    private static function hitungLangsung(string $idSdm, string $smt, $p, $distribusi): array
+    {
+        $nip = $p->nip ?? null;
+        $jenis = HonorKelasService::jenisDosen($nip);
+        // jabfung & golongan: snapshot semester itu bila ada, lalu data pegawai
+        $snap = DB::table('dosen_semester')->where('id_sdm', $idSdm)->where('id_smt', $smt)->first(['jabatan_fungsional', 'golongan']);
+        $jab = ($snap->jabatan_fungsional ?? null) ?: ($p->jabatan_fungsional ?? null);
+        $gol = ($snap->golongan ?? null) ?: ($p->golongan ?? null);
+
+        $indeks = $jenis === 'tetap' ? HonorKelasService::muatTarif() : [];
+        $kelas = [];
+        foreach ($distribusi as $r) {
+            $tarif = null;
+            $catatan = null;
+            if ($jenis !== 'tetap') {
+                $catatan = $jenis === 'partime' ? 'dosen part-time: honor mengikuti kontrak' : 'NIP tidak ada di data pegawai: honor tidak dihitung';
+            } elseif (!$jab) {
+                $catatan = 'jabatan fungsional dosen belum ada';
+            } else {
+                [$tarif, $catatan] = PenentuStatusKelas::cariTarifDistribusi($indeks, $r, $jab, $gol);
+                $catatan = $tarif === null ? ($catatan ?: "tarif {$r->nama_jenis_kelas} / $jab belum ada") : null;
+            }
+            $kelas[] = [
+                'kunci' => HonorMingguan::kunci($r->id_program_studi, $r->id_matkul, $r->nama_kelas),
+                'mata_kuliah' => $r->nama_matkul, 'kelas' => $r->nama_kelas, 'jenis_kelas' => $r->nama_jenis_kelas,
+                'prodi' => $r->nama_program_studi, 'jurusan' => $r->nama_jurusan ?? null, 'sks' => (float) $r->sks, 'wm' => (float) $r->wm,
+                's100' => (float) $r->kelebihan_sks_100, 's50' => (float) $r->kelebihan_sks_50,
+                'tdk' => (float) $r->kelebihan_tidak_dibayar, 'tarif' => $tarif !== null ? (float) $tarif : null,
+                'catatan_tarif' => $catatan,
+            ];
+        }
+        // BKD akhir SISTER sebagai acuan status (SISTER menang bila berbeda dari Academia)
+        $banding = ['status' => 'nonaktif', 'simpulan' => null, 'jumlahBeda' => 0, 'pesan' => [], 'daftarBeda' => []];
+        if (config('honor.banding_sister', true)) {
+            [$lapSister, $ajarSister] = \App\Services\Bkd\BandingSister::muat($idSdm, $smt);
+            [$kelas, $banding] = \App\Services\Bkd\BandingSister::terapkan(
+                $kelas, $lapSister, $ajarSister, $indeks ?: null, fn () => [$jab, $gol],
+                (bool) config('honor.tahan_bila_bkd_belum_m', false),
+                config('honor.status_sumber', 'academia') === 'sister'
+            );
+        }
+
+        return ['jenis' => $jenis, 'jab' => $jab, 'gol' => $gol, 'kelas' => $kelas, 'banding' => $banding];
+    }
+
+    /** Hasil tersimpan (honor_pengajaran*) dalam bentuk yang sama dengan hitungLangsung; null bila belum ada. */
+    private static function muatHasil(string $idSdm, string $smt): ?array
+    {
+        try {
+            $baris = DB::table('honor_pengajaran')->where('id_sdm', $idSdm)->where('id_smt', $smt)->orderBy('id')->get();
+            $ring = DB::table('honor_pengajaran_ringkas')->where('id_sdm', $idSdm)->where('id_smt', $smt)->first();
+        } catch (\Throwable $e) {
+            return null; // migrasi belum dijalankan: pakai perhitungan langsung
+        }
+        if ($baris->isEmpty() || !$ring) {
+            return null;
+        }
+        $kelas = [];
+        foreach ($baris as $r) {
+            $kelas[] = [
+                'kunci' => $r->kunci_kelas, 'mata_kuliah' => $r->mata_kuliah, 'kelas' => $r->nama_kelas,
+                'jenis_kelas' => $r->jenis_kelas, 'prodi' => $r->prodi, 'jurusan' => $r->jurusan,
+                'sks' => (float) $r->sks, 'wm' => (float) $r->sks_wajib, 's100' => (float) $r->sks_100,
+                's50' => (float) $r->sks_50, 'tdk' => (float) $r->sks_tidak_dibayar,
+                'tarif' => $r->tarif !== null ? (float) $r->tarif : null, 'catatan_tarif' => $r->catatan_tarif,
+                'status_academia' => $r->status_academia, 'status_sister' => $r->status_sister,
+                'banding' => $r->catatan_banding, 'beda' => (bool) $r->beda_sister,
+            ];
+        }
+        $banding = $ring->banding ? json_decode($ring->banding, true) : null;
+
+        return ['jenis' => $ring->jenis_dosen, 'jab' => $ring->jabatan_fungsional, 'gol' => $ring->golongan, 'kelas' => $kelas,
+            'banding' => $banding ?: ['status' => 'nonaktif', 'simpulan' => null, 'jumlahBeda' => 0, 'pesan' => [], 'daftarBeda' => []]];
+    }
+
+    /**
+     * Hitung honor pengajaran dosen+semester dengan tarif dan distribusi SAAT INI, lalu simpan.
+     * Dipanggil setelah sinkronisasi dosen dan oleh `php artisan honor:hitung-ulang`.
+     */
+    public static function simpanHasil(string $idSdm, string $smt): bool
+    {
+        $distribusi = DB::table('distribusi_sks')->where('id_sdm', $idSdm)->where('id_tahun_akademik', $smt)->get();
+        if ($distribusi->isEmpty()) {
+            return false;
+        }
+        $p = DB::table('pegawai')->where('id_sdm', $idSdm)->first(['nip', 'nama_pegawai', 'jabatan_fungsional', 'golongan', 'program_studi']);
+        $d = self::hitungLangsung($idSdm, $smt, $p, $distribusi);
+        $now = now();
+        $baris = [];
+        foreach ($d['kelas'] as $k) {
+            $berbayar = $k['s100'] + 0.5 * $k['s50'];
+            $baris[$k['kunci']] = [
+                'id_sdm' => $idSdm, 'id_smt' => $smt, 'kunci_kelas' => $k['kunci'],
+                'mata_kuliah' => $k['mata_kuliah'], 'nama_kelas' => $k['kelas'], 'jenis_kelas' => $k['jenis_kelas'],
+                'prodi' => $k['prodi'], 'jurusan' => $k['jurusan'] ?? null,
+                'sks' => $k['sks'], 'sks_wajib' => $k['wm'], 'sks_100' => $k['s100'], 'sks_50' => $k['s50'],
+                'sks_tidak_dibayar' => $k['tdk'], 'sks_berbayar' => $berbayar,
+                'tarif' => $k['tarif'], 'honor_per_minggu' => $k['tarif'] !== null ? round($berbayar * $k['tarif'], 2) : null,
+                'catatan_tarif' => $k['catatan_tarif'] ?? null,
+                'status_academia' => $k['status_academia'] ?? null, 'status_sister' => $k['status_sister'] ?? null,
+                'beda_sister' => (bool) ($k['beda'] ?? false), 'catatan_banding' => $k['banding'] ?? null,
+                'dihitung_pada' => $now, 'created_at' => $now, 'updated_at' => $now,
+            ];
+        }
+        DB::transaction(function () use ($idSdm, $smt, $baris, $d, $now) {
+            DB::table('honor_pengajaran')->where('id_sdm', $idSdm)->where('id_smt', $smt)->delete();
+            foreach (array_chunk(array_values($baris), 200) as $bagian) {
+                DB::table('honor_pengajaran')->insert($bagian);
+            }
+            DB::table('honor_pengajaran_ringkas')->where('id_sdm', $idSdm)->where('id_smt', $smt)->delete();
+            DB::table('honor_pengajaran_ringkas')->insert([
+                'id_sdm' => $idSdm, 'id_smt' => $smt, 'jenis_dosen' => $d['jenis'], 'jabatan_fungsional' => $d['jab'],
+                'golongan' => $d['gol'], 'banding' => json_encode($d['banding']),
+                'dihitung_pada' => $now, 'created_at' => $now, 'updated_at' => $now,
+            ]);
+        });
+
+        return true;
+    }
+
+    /**
+     * Hitung ulang honor tersimpan untuk SEMUA dosen yang punya distribusi SKS (semua semester, atau satu semester).
+     * Dipanggil otomatis setelah tarif ditarik dari Academia, dan oleh `php artisan honor:hitung-ulang`.
+     * Dosen yang sudah terverifikasi dan honornya berubah dikembalikan ke "belum".
+     *
+     * @return array{dosen:int,kembali:int}
+     */
+    public static function hitungUlangSemua(?string $smt = null, ?string $nip = null): array
+    {
+        $q = DB::table('distribusi_sks as d')->select('d.id_sdm', 'd.id_tahun_akademik')->distinct();
+        if ($smt) {
+            $q->where('d.id_tahun_akademik', $smt);
+        }
+        if ($nip) {
+            $q->join('pegawai as p', 'p.id_sdm', '=', 'd.id_sdm')->where('p.nip', $nip);
+        }
+        $dosen = 0;
+        $kembali = 0;
+        foreach ($q->get() as $r) {
+            try {
+                if (!self::simpanHasil((string) $r->id_sdm, (string) $r->id_tahun_akademik)) {
+                    continue;
+                }
+                $dosen++;
+                if (\App\Services\Bkd\VerifikasiHonor::periksaUlang('pengajaran', (string) $r->id_sdm, (string) $r->id_tahun_akademik)) {
+                    $kembali++;
+                }
+            } catch (\Throwable $e) {
+                report($e); // satu dosen gagal tidak menghentikan yang lain
+            }
+        }
+
+        return ['dosen' => $dosen, 'kembali' => $kembali];
     }
 }

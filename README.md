@@ -11,7 +11,7 @@ Alurnya: data ditarik (sinkronisasi) → honor dihitung → Keuangan memverifika
 
 | Bagian | Yang dipakai |
 |---|---|
-| Backend | Laravel 12 (PHP 8.2+), sesi cookie dengan guard `akun` |
+| Backend | Laravel 13 (PHP 8.4 atau 8.5), sesi cookie dengan guard `akun` |
 | Database | PostgreSQL |
 | Frontend | React + Vite + Tailwind CSS (satu aplikasi dengan Laravel, halaman disajikan oleh `welcome.blade.php`) |
 | Login | NIP + password (biasa) dan SSO PNJ (CAS OIDC, authorization code + PKCE) |
@@ -19,10 +19,10 @@ Alurnya: data ditarik (sinkronisasi) → honor dihitung → Keuangan memverifika
 
 ## Prasyarat
 
-- PHP 8.2 atau lebih baru dengan ekstensi `pdo_pgsql`, `mbstring`, `openssl`, `curl`, `fileinfo`
+- PHP 8.4 atau 8.5 dengan ekstensi `pdo_pgsql`, `mbstring`, `openssl`, `curl`, `fileinfo` (PHP 8.6 belum didukung Laravel 13)
 - Composer
 - Node.js 20+ dan npm
-- PostgreSQL 14+
+- PostgreSQL 18 (file `pgsql-schema.sql` dibuat dengan PostgreSQL 18.6; versi 17 masih bisa) beserta `psql`
 - Akses jaringan kampus/VPN untuk SISTER, Academia, dan SSO PNJ
 - Laragon (Windows) boleh dipakai untuk PHP, PostgreSQL, dan Composer
 
@@ -53,14 +53,61 @@ DB_USERNAME=postgres
 DB_PASSWORD=...
 ```
 
-Jalankan migrasi dan seeder tarif:
+### Membuat database: baseline SQL + migrasi lanjutan
+
+Database dibangun dalam tiga langkah. Dua file SQL di `database/schema/` adalah **baseline** (kondisi database pada saat file itu dibuat),
+dan folder `database/migrations/` hanya berisi migrasi **sesudah** baseline itu:
+
+| Langkah | File / perintah | Fungsi |
+|---|---|---|
+| 1 | `pgsql-schema.sql` | Struktur baseline: tabel, index, foreign key, dan view (tanpa data) |
+| 2 | `data-awal.sql` | Data awal: tabel `roles` (5 role), tabel `migrations` (daftar migrasi yang sudah termasuk baseline), dan nilai urutan (sequence) |
+| 3 | `php artisan migrate` | Membuat tabel/kolom yang belum ada di baseline, sesuai file di `database/migrations/` |
+
+Jalankan **berurutan** di database yang **kosong**:
 
 ```bash
+# Windows (Laragon): pakai jalur lengkap bila psql belum ada di PATH, misal
+#   "C:\laragon\bin\postgresql\postgresql\bin\psql.exe"
+psql -U postgres -d sistem_integrasi -f database/schema/pgsql-schema.sql
+psql -U postgres -d sistem_integrasi -f database/schema/data-awal.sql
 php artisan migrate
+```
+
+Langkah 3 hanya menjalankan migrasi yang namanya **belum tercatat** di tabel `migrations` (yang diisi oleh `data-awal.sql`). Jadi `data-awal.sql` dan
+`pgsql-schema.sql` harus berasal dari kondisi database yang sama; bila tidak, `migrate` akan membuat tabel yang sudah ada dan gagal
+(lihat *Pemecahan masalah*).
+
+Catatan:
+
+- Jangan menjalankan `php artisan migrate` **sebelum** langkah 1 dan 2. Pada database tanpa tabel `migrations`, Laravel memuat
+  `database/schema/pgsql-schema.sql` sendiri tanpa catatan migrasinya, lalu mencoba menjalankan semua file migrasi dan gagal.
+- File dump PostgreSQL 17/18 berisi perintah `\restrict` dan `\unrestrict` yang hanya dikenali `psql`. Bila kamu memakai DBeaver dan muncul error, hapus dua baris itu (awal dan akhir file) atau pakai `psql`.
+- Pesan `unrecognized configuration parameter "transaction_timeout"` berarti PostgreSQL-mu lebih lama dari 17; barisnya boleh dihapus dari `pgsql-schema.sql`.
+
+Setelah itu, **buat akun Super Admin pertama**, karena `data-awal.sql` hanya berisi role dan catatan migrasi, sehingga belum ada pegawai maupun akun
+(lihat bagian *Login pertama*). Isi tarif non-pengajaran bila tabel `tarif_non_pengajaran` masih kosong:
+
+```bash
 php artisan db:seed --class=TarifNonPengajaranSeeder
 ```
 
 Tarif pengajaran **tidak** memakai seeder: tarif diambil dari Academia lewat tombol *Sinkronisasi* di Master Data.
+
+### Memperbarui baseline
+
+Baseline tidak perlu diperbarui setiap ada migrasi baru: migrasi baru cukup ditaruh di `database/migrations/` dan dijalankan `php artisan migrate`.
+Perbarui baseline hanya bila ingin memadatkan riwayat migrasi. Caranya:
+
+```bash
+php artisan migrate:status          # semua harus "Ran"
+
+pg_dump -U postgres -d sistem_integrasi --schema-only --no-owner --no-privileges -f database/schema/pgsql-schema.sql
+pg_dump -U postgres -d sistem_integrasi --data-only --no-owner --no-privileges --table=roles --table=migrations -f database/schema/data-awal.sql
+```
+
+Jalankan kedua `pg_dump` **pada saat yang sama**, dari database yang semua migrasinya sudah `Ran`. Dengan begitu `data-awal.sql` mencatat semua migrasi, dan file migrasi lama boleh dibiarkan atau dihapus.
+Jangan menyertakan tabel `akun`, `pegawai`, `sessions`, atau `personal_access_tokens` di `data-awal.sql`: isinya hash password dan data dosen.
 
 ## Konfigurasi `.env`
 
@@ -70,7 +117,7 @@ Jangan pernah meng-commit `.env`. Kunci rahasia (client secret, token) hanya dis
 
 ```dotenv
 APP_URL=http://localhost:3000        # harus sama dengan alamat yang dibuka di browser dan callback SSO
-SESSION_DRIVER=file                  # atau database (jalankan php artisan migrate)
+SESSION_DRIVER=file                  # atau database (tabel sessions sudah ada di pgsql-schema.sql)
 SESSION_LIFETIME=120                 # menit; naikkan bila sinkronisasi panjang sering memutus sesi
 SESSION_DOMAIN=null
 SESSION_COOKIE=integrasi_session     # nama unik agar tidak bentrok dengan aplikasi lain di localhost
@@ -135,7 +182,33 @@ Setelah mengubah `.env`: `php artisan config:clear`.
 
 ## Login pertama
 
-Untuk uji coba tersedia akun dummy yang memegang kelima role:
+**Akun Super Admin pertama** (aman untuk semua environment). Isi `NIP`, `Nama`, dan `username SSO` (kosongkan bila hanya memakai password):
+
+```sql
+INSERT INTO pegawai (nip, nama_pegawai, created_at, updated_at)
+VALUES ('ISI_NIP', 'Nama Admin', now(), now());
+
+INSERT INTO pegawai_role (nip, id_role) VALUES ('ISI_NIP', 1);   -- 1 = Super Admin
+
+INSERT INTO akun (nip, username_sso, status_akun, created_at, updated_at)
+VALUES ('ISI_NIP', 'ISI_USERNAME_SSO', 'aktif', now(), now());   -- username_sso boleh NULL
+```
+
+Dengan SSO, login lewat tombol SSO memakai akun CAS yang `nip` atau `username_sso`-nya cocok dengan baris di atas.
+Untuk login dengan password, buat hash-nya dengan Laravel lalu simpan:
+
+```bash
+php artisan tinker --execute="echo Hash::make('PasswordSementara');"
+```
+
+```sql
+UPDATE akun SET password = '$2y$...hasil_di_atas...' WHERE nip = 'ISI_NIP';
+```
+
+Pakai hash dari Laravel (`$2y$`). Hash dari `crypt()` PostgreSQL berawalan `$2a$` dan dapat ditolak oleh Laravel.
+Ganti password sementara itu setelah login pertama.
+
+**Akun uji coba** (hanya untuk pengembangan): seeder membuat akun dummy yang memegang kelima role.
 
 ```bash
 php artisan db:seed --class=AkunDummySeeder
@@ -145,7 +218,7 @@ php artisan db:seed --class=AkunDummySeeder
 - Password: nilai `SEED_DUMMY_PASSWORD` di `.env` (bawaan `Password123!`)
 - Seeder ini ditolak di environment production.
 
-Akun asli dibuat otomatis saat pegawai ditarik dari Academia (password kosong, login lewat SSO). Pegawai yang belum punya role diberi role **Dosen**. Role lain diatur Super Admin di *Manajemen Role*.
+Akun asli lainnya dibuat otomatis saat pegawai ditarik dari Academia (password kosong, login lewat SSO). Pegawai yang belum punya role diberi role **Dosen**. Role lain diatur Super Admin di *Manajemen Role*.
 
 ## Role dan fungsinya
 
@@ -195,15 +268,27 @@ app/Http/Controllers/SsoController.php   Login SSO (/auth/sso, /auth/callback)
 app/Services/                 AcademiaClient, SisterClient, sinkronisasi pegawai & tarif, honor mingguan
 app/Services/Bkd/             Aturan hitung: tarif, kelompok dosen, PPh (PajakHonor), non-pengajaran
 app/Console/Commands/         Perintah Artisan di atas
-database/migrations/          Skema; pegawai menggantikan dosen_tetap/dosen_partime
+database/schema/              pgsql-schema.sql (struktur baseline) dan data-awal.sql (role + catatan migrasi)
+database/migrations/          Migrasi lanjutan setelah baseline; dijalankan dengan php artisan migrate
 database/seeders/             AkunDummySeeder, TarifNonPengajaranSeeder
 config/                       academia.php, sso.php, honor.php
 resources/js/src/             Aplikasi React (halaman per role di pages/<role>/)
 ```
 
-## Migrasi dari `dosen_tetap` / `dosen_partime`
+## Struktur database
 
-Tabel `pegawai` kini menyimpan kelompok dosen, tugas tambahan, dan tipe dosen. Migrasi menyalin data lama tetapi **tidak menghapus** tabel lama. Hapus `dosen_tetap` dan `dosen_partime` hanya setelah kamu memastikan kelompok, tugas, dan honor tampil benar di aplikasi.
+Tabel inti yang dipakai aplikasi: `pegawai`, `akun`, `roles`, `pegawai_role`, `distribusi_sks`, `academia_kelas`, `academia_sesi`,
+`bkd_laporan_sister`, `bkd_ajar_sister`, `kegiatan_non_pengajaran`, `tarif_honor`, `tarif_non_pengajaran`,
+`verifikasi_honor`, `verifikasi_honor_non_pengajaran` (dipisah per `kategori`: pendidikan/penunjang), `perdir`, `perdir_riwayat`.
+Tabel `pegawai` adalah satu-satunya sumber data dosen (menggantikan `dosen_tetap` dan `dosen_partime`).
+
+Tabel lain di `pgsql-schema.sql` bukan bagian rancangan sistem: tabel bawaan Laravel (`cache`, `cache_locks`, `jobs`, `job_batches`,
+`failed_jobs`, `sessions`, `migrations`), sisa versi lama (`users`, `dosen_tetap`, `dosen_partime`, `dosen_semester`, `kelas_bkd`,
+`personal_access_tokens`), dan `sinkron_log`. Sisa versi lama kemungkinan tidak terpakai; periksa dulu di kode sebelum menghapusnya.
+View `v_honor_non_pengajaran` membaca kolom tabel `kegiatan_non_pengajaran`, jadi jangan menghapus kolom tabel itu tanpa memeriksa view-nya.
+
+Relasi antartabel, selain `akun` dan `pegawai_role`, dijaga oleh aplikasi lewat kolom `id_sdm`/`nip`/`id_smt`, bukan foreign key,
+karena data dari Academia dan SISTER bisa datang tidak berurutan.
 
 ## Dokumen Perdir
 
@@ -217,7 +302,10 @@ PDF disimpan di `storage/app/private/perdir` dan hanya dapat dibuka lewat endpoi
 | Error 500/504 dari Academia | Masalah di server Academia. Klien mencoba ulang otomatis; jalankan ulang untuk dosen yang gagal. |
 | 401 dari Academia | Token `ACADEMIA_TOKEN` kedaluwarsa. Perbarui lalu `php artisan config:clear`. |
 | `ERR_CONNECTION_REFUSED` di `localhost:3000/auth/callback` | Laravel belum jalan di port 3000. Jalankan `php artisan serve --port=3000`. |
-| "Sesi login SSO tidak valid atau kedaluwarsa" | Cookie sesi tidak sampai ke callback. Buka dari `http://localhost:3000`, beri `SESSION_COOKIE` unik, hapus cookie localhost, jangan refresh halaman callback. |
+| "Cookie login SSO tidak terbaca" atau "Sesi login SSO tidak valid" | Cookie tidak sampai ke callback, biasanya karena aplikasi dibuka lewat host lain (`127.0.0.1`, nama virtual host) padahal callback ke `localhost`. Buka dari `http://localhost:3000`, beri `SESSION_COOKIE` unik, hapus cookie localhost, jangan refresh halaman callback. |
+| `relation "..." already exists` saat menjalankan `pgsql-schema.sql` | Database tidak kosong. Buat database baru, atau hapus dan buat ulang, lalu jalankan `pgsql-schema.sql` lagi. |
+| `\restrict` tidak dikenali (DBeaver) | Jalankan lewat `psql`, atau hapus baris `\restrict`/`\unrestrict` dari `pgsql-schema.sql`. |
+| `php artisan migrate` error `relation ... already exists` | Catatan di tabel `migrations` (`data-awal.sql`) tidak cocok dengan struktur `pgsql-schema.sql`, misal keduanya di-dump pada waktu berbeda. Buat ulang database kosong, lalu dump ulang keduanya dari database yang sama (lihat *Memperbarui baseline*). |
 | Layar putih/tidak ada gaya di `localhost:3000` | `npm run dev` belum jalan atau port Vite bentrok. |
 | `Failed to resolve import "exceljs"` | `npm install exceljs`, lalu `npm run dev -- --force`. |
 | Command Artisan "is not defined" | Pastikan file ada di `app/Console/Commands/`, lalu `php artisan optimize:clear`. |

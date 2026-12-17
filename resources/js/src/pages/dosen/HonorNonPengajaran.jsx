@@ -74,8 +74,10 @@ export default function HonorNonPengajaranDosen() {
   const stringPenjumlahan = grupTab.map((g) => rp(g.totalSubtotal)).join(' + ');
   const adaCek = grupTab.some((g) => g.baris.some((b) => b.statusHonor === 'cek'));
 
-  const terverifikasi = data?.verifikasi?.status === 'terverifikasi';
-  const ditolak = data?.verifikasi?.status === 'ditolak';
+  // status verifikasi Keuangan dipisah per tab (Pendidikan / Penunjang)
+  const vTab = data?.verifikasiKategori?.[activeTab === TAB_PENUNJANG ? 'penunjang' : 'pendidikan'] || data?.verifikasi;
+  const terverifikasi = vTab?.status === 'terverifikasi';
+  const ditolak = vTab?.status === 'ditolak';
 
   return (
     <div className="flex-1 w-full bg-[#f8fafc] font-sans p-8 relative">
@@ -148,9 +150,9 @@ export default function HonorNonPengajaranDosen() {
         {pesanError && (
           <div className="mb-4 rounded-xl border border-red-200 bg-red-50 text-red-600 text-[14px] font-medium px-4 py-3">{pesanError}</div>
         )}
-        {ditolak && data?.verifikasi?.catatan && (
+        {ditolak && vTab?.catatan && (
           <div className="mb-4 rounded-xl border border-red-200 bg-red-50 text-red-600 text-[14px] font-medium px-4 py-3">
-            Catatan Keuangan: {data.verifikasi.catatan}
+            Catatan Keuangan ({activeTab}): {vTab.catatan}
           </div>
         )}
 
@@ -192,6 +194,7 @@ export default function HonorNonPengajaranDosen() {
                     <thead className="bg-[#f8fafc] border-b border-slate-200 text-slate-700">
                       <tr>
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px]">NAMA KEGIATAN</th>
+                        {group.baris.some((r) => r.kategoriDosen) && <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px]">KATEGORI</th>}
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px]">JUDUL</th>
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px]">NAMA MAHASISWA</th>
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px] text-center">SKS</th>
@@ -202,13 +205,16 @@ export default function HonorNonPengajaranDosen() {
                     </thead>
                     <tbody className="divide-y divide-slate-100 font-medium text-slate-600 bg-white">
                       {group.baris.map((row, rIdx) => (
-                        <tr key={rIdx} className="hover:bg-slate-50/50">
+                        <tr key={rIdx} className="hover:bg-slate-50/50 align-top">
                           <td className="px-5 py-3 font-bold text-slate-800 w-[20%]">{group.jenis}</td>
+                          {group.baris.some((r) => r.kategoriDosen) && <td className="px-5 py-3">{row.kategoriDosen || '-'}</td>}
                           <td className="px-5 py-3 w-[25%]">{row.judul || '-'}</td>
                           <td className="px-5 py-3">{row.mahasiswa || '-'}</td>
                           <td className="px-5 py-3 text-center">{row.sks != null ? angka(row.sks) : '-'}</td>
                           <td className="px-5 py-3">{row.status || '-'}</td>
-                          <td className="px-5 py-3 text-right">{row.tarif}</td>
+                          <td className="px-5 py-3 text-right">
+                            {row.tarif}
+                          </td>
                           <td className="px-5 py-3 text-right font-bold text-slate-900">
                             {row.statusHonor === 'dibayar' ? (
                               rp(row.subtotal)
@@ -221,7 +227,7 @@ export default function HonorNonPengajaranDosen() {
                     </tbody>
                     <tfoot className="bg-[#f8fafc] border-t border-slate-200 text-slate-800 font-bold">
                       <tr>
-                        <td colSpan="2" className="px-5 py-4 text-[14px]">Total</td>
+                        <td colSpan={group.baris.some((r) => r.kategoriDosen) ? 3 : 2} className="px-5 py-4 text-[14px]">Total</td>
                         <td className="px-5 py-4 text-left">{group.totalMahasiswa}</td>
                         <td colSpan="3"></td>
                         <td className="px-5 py-4 text-right text-[14px]">{rp(group.totalSubtotal)}</td>

@@ -10,17 +10,18 @@ use Illuminate\Support\Facades\DB;
  * Dasar tabel = baris BKD (seperti kelas_bkd untuk pengajaran). Tiap baris BKD dicocokkan ke aktivitas di
  * /bimbingan_mahasiswa, /pengujian_mahasiswa, atau /penunjang_lain untuk mengisi detailnya (judul aktivitas,
  * semester, jumlah dosen, mahasiswa). Yang tidak ketemu pasangannya: kolom detail dibiarkan NULL.
- * Hanya semester dengan simpulan asesor "M". Honor belum dihitung di sini.
+ * Data ditarik untuk semua semester; bila simpulan asesor bukan "M" (atau laporan tidak ada) honor yang seharusnya dibayar ditahan (status cek) dengan catatan.
  *
  * Sumber BKD:
- *  /bkd/ajar     id_katgiat 110402, 110403, 110300, 110501, 110502, 110601
+ *  /bkd/ajar     id_katgiat 110402/110406 (tesis utama/pendamping), 110403/110407 (skripsi utama/pendamping),
+ *                110404/110408 (TA utama/pendamping), 110300, 110501, 110502, 110601
  *                (110601 hanya status Selesai; pembimbing utama tesis 110402 "Beban lebih" didahulukan)
  *  /bkd/tunjang  id_katgiat 141100 yang menyebut seminar proposal
  * Field BKD yang dipakai: nm_sdm, id_katgiat, judul_keg, nm_kat, stat_kegiatan, beban_sks, nilai.
  */
 class NonPengajaranService
 {
-    public const KAT_AJAR = ['110402', '110403', '110300', '110501', '110502', '110601'];
+    public const KAT_AJAR = ['110402', '110406', '110403', '110407', '110404', '110408', '110300', '110501', '110502', '110601'];
     public const KAT_TUNJANG = '141100';
     private const KAT_PEMBIMBING_AKADEMIK = '110601';
     /** Kemiripan judul minimum (0-1) agar dianggap pasangan. */
@@ -41,11 +42,14 @@ class NonPengajaranService
         $this->nama = $nama;
 
         try {
-            if (!$this->memenuhi($idSdm, $smt)) {
-                $hasil['status'] = 'kosong';
-                $hasil['pesan'][] = 'Semester tidak memenuhi (simpulan asesor bukan M) atau tidak ada laporan BKD.';
-
-                return $hasil;
+            // Data tetap ditarik walau simpulan asesor bukan M atau laporan belum ada; honornya ditahan dan diberi catatan.
+            [$memenuhi, $simpulan, $adaLaporan] = $this->simpulanBkd($idSdm, $smt);
+            $alasanTahan = null;
+            if (!$memenuhi) {
+                $alasanTahan = $adaLaporan
+                    ? 'Simpulan asesor BKD SISTER bukan "M" (' . ($simpulan ?: 'kosong') . '): honor ditahan, periksa sebelum disetujui.'
+                    : 'Laporan akhir BKD semester ini tidak ditemukan di SISTER: honor ditahan, periksa sebelum disetujui.';
+                $hasil['pesan'][] = $alasanTahan;
             }
             [$ajar, $tunjang] = $this->bkd($idSdm, $smt);
             $baris = [];
@@ -90,6 +94,19 @@ class NonPengajaranService
             $hasil['pesan'][] = 'Golongan dosen belum diketahui: honor non-pengajaran ditandai cek.';
         }
         $baris = array_map(fn ($r) => array_merge($r, HonorNonPengajaran::hitung($r, $tarif, $golongan, $jenis)), $baris);
+        if ($alasanTahan) {
+            // yang semula akan dibayar ditahan (status cek, tanpa honor); yang memang tidak dibayar dibiarkan
+            $baris = array_map(function ($r) use ($alasanTahan) {
+                if (($r['status_honor'] ?? null) === 'dibayar') {
+                    $r['honor'] = null;
+                    $r['jumlah_dibayar'] = null;
+                    $r['status_honor'] = 'cek';
+                    $r['catatan_honor'] = $alasanTahan;
+                }
+
+                return $r;
+            }, $baris);
+        }
 
         DB::transaction(function () use ($idSdm, $smt, $baris) {
             DB::table('kegiatan_non_pengajaran')->where('id_sdm', $idSdm)->where('id_smt', $smt)->delete();
@@ -124,15 +141,18 @@ class NonPengajaranService
         return $g ? (string) $g : null;
     }
 
-    private function memenuhi(string $idSdm, string $smt): bool
+    /** @return array{0:bool,1:?string,2:bool} [memenuhi (simpulan M), simpulan asesor, ada laporan semester itu] */
+    private function simpulanBkd(string $idSdm, string $smt): array
     {
         foreach ($this->sister->laporanAkhirBkd($idSdm) as $r) {
             if ((string) ($r['id_smt'] ?? '') === $smt) {
-                return strtoupper(trim((string) ($r['simpulan_asesor'] ?? ''))) === 'M';
+                $simpulan = strtoupper(trim((string) ($r['simpulan_asesor'] ?? ''))) ?: null;
+
+                return [$simpulan === 'M', $simpulan, true];
             }
         }
 
-        return false;
+        return [false, null, false];
     }
 
     /** @return array{0:array,1:array} [baris /bkd/ajar terpilih, baris /bkd/tunjang sempro] */

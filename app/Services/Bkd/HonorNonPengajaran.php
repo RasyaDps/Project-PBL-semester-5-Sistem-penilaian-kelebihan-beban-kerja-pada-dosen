@@ -13,7 +13,7 @@ use Carbon\Carbon;
  *    (semester itu saja: ganjil atau genap sesuai tahun ajaran).
  *  - Dibayar bila melampaui BKD: status "Beban lebih". Pengecualian 110601: yang berstatus "Selesai".
  *    Status lain masuk BKD (tidak dibayar).
- *  - Pembimbing skripsi/TA: tarif penuh x 60% (pembimbing 1) atau x 40% (pembimbing 2), dari urutan dosen di aktivitas.
+ *  - Pembimbing skripsi/TA: tarif penuh x 60% (pembimbing utama, urutan 1: 110403/110404) atau x 40% (pendamping, urutan 2: 110407/110408), peran dari kode kegiatan.
  *  - Gol IV memakai tarif Gol IV; Gol III dan di bawahnya memakai tarif Gol III (SBM hanya memuat dua).
  *  - Honor hanya dosen tetap. Part-time mengikuti kontrak.
  *  - Seminar proposal (141100): jumlah mahasiswa belum tersedia di data SISTER, jadi dihitung 1 mahasiswa (tarif tetap tampil, ada catatan).
@@ -37,18 +37,51 @@ class HonorNonPengajaran
         switch ((string) ($b['id_katgiat'] ?? '')) {
             case '110402':
                 return str_contains($kat, 'PENDAMPING') ? 'Pembimbing Pendamping Tesis' : 'Pembimbing Utama Tesis';
+            case '110406':
+                return 'Pembimbing Pendamping Tesis';
             case '110403':
+            case '110404':
+            case '110407':
+            case '110408':
                 return 'Pembimbing Skripsi/TA';
             case '110300':
                 return 'Pembimbing PKL/Magang';
-            case '110501':
-                return 'Penguji Tesis';
-            case '110502':
+            case '110501': // ketua penguji
+            case '110502': // anggota penguji
+                // jenis tugas akhir dari kolom jenis (aktivitas pengujian SISTER); PKL/Magang belum dipakai
+                $j = self::jenisPenguji($b);
+                if ($j === 'tesis') {
+                    return 'Penguji Tesis';
+                }
+                if ($j === 'magang') {
+                    return null; // ide disimpan dulu: tidak ditampilkan
+                }
+
                 return 'Penguji Skripsi/TA';
             case '110601':
                 return 'Pembimbing Akademik';
             case '141100':
                 return self::JENIS_SEMPRO;
+        }
+
+        return null;
+    }
+
+    /** tesis | skripsi | magang | null (tidak diketahui), dari kolom jenis aktivitas pengujian. */
+    public static function jenisPenguji(array $b): ?string
+    {
+        $j = mb_strtolower((string) ($b['jenis'] ?? ''));
+        if ($j === '') {
+            return null;
+        }
+        if (str_contains($j, 'magang') || str_contains($j, 'praktik')) {
+            return 'magang';
+        }
+        if (str_contains($j, 'tesis')) {
+            return 'tesis';
+        }
+        if (str_contains($j, 'skripsi') || str_contains($j, 'tugas akhir')) {
+            return 'skripsi';
         }
 
         return null;
@@ -74,29 +107,40 @@ class HonorNonPengajaran
     {
         $kat = mb_strtoupper((string) ($b['kategori'] ?? ''));
         switch ((string) ($b['id_katgiat'] ?? '')) {
+            // skripsi dan TA: pembimbing utama (urutan 1) 60%, pendamping (urutan 2) 40%; peran dari kode kegiatan
             case '110403':
-                $u = $b['urutan_dosen'] ?? null;
-                if ($u === null) {
-                    return [null, 'urutan pembimbing belum diketahui (aktivitas bimbingan tidak ketemu)'];
-                }
-
-                return [$u <= 1 ? 'SKRIPSI_PEMBIMBING_1' : 'SKRIPSI_PEMBIMBING_2', null];
+            case '110404':
+                return ['SKRIPSI_PEMBIMBING_1', null];
+            case '110407':
+            case '110408':
+                return ['SKRIPSI_PEMBIMBING_2', null];
             case '110402':
-                if (str_contains($kat, 'PENDAMPING')) {
+                if (str_contains($kat, 'PENDAMPING')) { // data lama: pendamping tesis dulu juga memakai 110402
                     return ['TESIS_PEMBIMBING_PENDAMPING', null];
                 }
 
-                return str_contains($kat, 'UTAMA') ? ['TESIS_PEMBIMBING_UTAMA', null] : [null, 'kategori tesis bukan utama/pendamping'];
+                return ['TESIS_PEMBIMBING_UTAMA', null];
+            case '110406':
+                return ['TESIS_PEMBIMBING_PENDAMPING', null];
             case '110300':
                 return ['MAGANG', null];
-            case '110501':
-                return ['TESIS_PENGUJI', null];
-            case '110502':
-                return ['SKRIPSI_PENGUJI', null];
+            case '110501': // ketua penguji
+            case '110502': // anggota penguji: tarif sama dengan ketua (SBM)
+                switch (self::jenisPenguji($b)) {
+                    case 'tesis':
+                        return ['TESIS_PENGUJI', null];
+                    case 'skripsi':
+                        return ['SKRIPSI_PENGUJI', null];
+                    case 'magang':
+                        return [null, 'Penguji PKL/Magang belum memiliki tarif (ide disimpan), tidak dibayar'];
+                }
+
+                return [null, 'Jenis pengujian (tesis atau skripsi/TA) tidak diketahui karena aktivitas SISTER tidak ketemu: periksa manual'];
             case '110601':
                 return ['PEMBIMBING_AKADEMIK', null];
             case '141100':
-                return [str_contains($kat, 'TESIS') ? 'TESIS_SEMPRO' : 'SKRIPSI_SEMPRO', null];
+                // satu tarif untuk seminar proposal skripsi/TA dan tesis (SBM: tarif sama)
+                return ['SEMPRO', null];
         }
 
         return [null, 'id_katgiat tidak dikenal'];
@@ -130,6 +174,9 @@ class HonorNonPengajaran
 
         [$kode, $alasan] = self::kodeTarif($b);
         if ($kode === null) {
+            if (in_array((string) ($b['id_katgiat'] ?? ''), ['110501', '110502'], true) && self::jenisPenguji($b) === 'magang') {
+                $o['status_honor'] = 'bkd'; // tidak dibayar, bukan "cek"
+            }
             $o['catatan_honor'] = ucfirst($alasan);
 
             return $o;

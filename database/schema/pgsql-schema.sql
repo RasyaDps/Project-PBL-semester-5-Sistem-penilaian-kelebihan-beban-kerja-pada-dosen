@@ -1,13 +1,11 @@
-
+--
 -- PostgreSQL database dump
 --
 
-\restrict Qtw7HXf4LfYhIVh31EaOVQhfgqx1NxncUahX4d2M2ThAQOa40QQNsDLYb4N4RHa
+\restrict t37eCYwbBlE2iEokwZvORyWOwFgAsBesGzftGFXQGvKZvq64Fa0XSEoyk6UBags
 
 -- Dumped from database version 18.6
 -- Dumped by pg_dump version 18.6
-
--- Started on 2026-12-01 12:18:42
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -21,29 +19,11 @@ SET xmloption = content;
 SET client_min_messages = warning;
 SET row_security = off;
 
---
--- TOC entry 4 (class 2615 OID 2200)
--- Name: public; Type: SCHEMA; Schema: -; Owner: -
---
-
-CREATE SCHEMA public;
-
-
---
--- TOC entry 5261 (class 0 OID 0)
--- Dependencies: 4
--- Name: SCHEMA public; Type: COMMENT; Schema: -; Owner: -
---
-
-COMMENT ON SCHEMA public IS 'standard public schema';
-
-
 SET default_tablespace = '';
 
 SET default_table_access_method = heap;
 
 --
--- TOC entry 244 (class 1259 OID 19337)
 -- Name: akun; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -61,7 +41,6 @@ CREATE TABLE public.akun (
 
 
 --
--- TOC entry 243 (class 1259 OID 19336)
 -- Name: akun_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -74,8 +53,6 @@ CREATE SEQUENCE public.akun_id_seq
 
 
 --
--- TOC entry 5262 (class 0 OID 0)
--- Dependencies: 243
 -- Name: akun_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -83,7 +60,6 @@ ALTER SEQUENCE public.akun_id_seq OWNED BY public.akun.id;
 
 
 --
--- TOC entry 235 (class 1259 OID 19249)
 -- Name: cache; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -95,7 +71,6 @@ CREATE TABLE public.cache (
 
 
 --
--- TOC entry 236 (class 1259 OID 19260)
 -- Name: cache_locks; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -107,7 +82,6 @@ CREATE TABLE public.cache_locks (
 
 
 --
--- TOC entry 259 (class 1259 OID 19509)
 -- Name: distribusi_sks; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -138,7 +112,6 @@ CREATE TABLE public.distribusi_sks (
 
 
 --
--- TOC entry 258 (class 1259 OID 19508)
 -- Name: distribusi_sks_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -151,8 +124,6 @@ CREATE SEQUENCE public.distribusi_sks_id_seq
 
 
 --
--- TOC entry 5263 (class 0 OID 0)
--- Dependencies: 258
 -- Name: distribusi_sks_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -160,7 +131,6 @@ ALTER SEQUENCE public.distribusi_sks_id_seq OWNED BY public.distribusi_sks.id;
 
 
 --
--- TOC entry 233 (class 1259 OID 19226)
 -- Name: dosen_partime; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -174,7 +144,6 @@ CREATE TABLE public.dosen_partime (
 
 
 --
--- TOC entry 238 (class 1259 OID 19272)
 -- Name: dosen_semester; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -209,7 +178,6 @@ CREATE TABLE public.dosen_semester (
 
 
 --
--- TOC entry 237 (class 1259 OID 19271)
 -- Name: dosen_semester_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -222,8 +190,6 @@ CREATE SEQUENCE public.dosen_semester_id_seq
 
 
 --
--- TOC entry 5264 (class 0 OID 0)
--- Dependencies: 237
 -- Name: dosen_semester_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -231,7 +197,6 @@ ALTER SEQUENCE public.dosen_semester_id_seq OWNED BY public.dosen_semester.id;
 
 
 --
--- TOC entry 232 (class 1259 OID 19213)
 -- Name: dosen_tetap; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -250,7 +215,6 @@ CREATE TABLE public.dosen_tetap (
 
 
 --
--- TOC entry 225 (class 1259 OID 19129)
 -- Name: failed_jobs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -266,7 +230,6 @@ CREATE TABLE public.failed_jobs (
 
 
 --
--- TOC entry 224 (class 1259 OID 19128)
 -- Name: failed_jobs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -279,8 +242,6 @@ CREATE SEQUENCE public.failed_jobs_id_seq
 
 
 --
--- TOC entry 5265 (class 0 OID 0)
--- Dependencies: 224
 -- Name: failed_jobs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -288,7 +249,6 @@ ALTER SEQUENCE public.failed_jobs_id_seq OWNED BY public.failed_jobs.id;
 
 
 --
--- TOC entry 223 (class 1259 OID 19114)
 -- Name: job_batches; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -307,7 +267,6 @@ CREATE TABLE public.job_batches (
 
 
 --
--- TOC entry 222 (class 1259 OID 19099)
 -- Name: jobs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -323,7 +282,6 @@ CREATE TABLE public.jobs (
 
 
 --
--- TOC entry 221 (class 1259 OID 19098)
 -- Name: jobs_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -336,8 +294,6 @@ CREATE SEQUENCE public.jobs_id_seq
 
 
 --
--- TOC entry 5266 (class 0 OID 0)
--- Dependencies: 221
 -- Name: jobs_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -345,7 +301,6 @@ ALTER SEQUENCE public.jobs_id_seq OWNED BY public.jobs.id;
 
 
 --
--- TOC entry 254 (class 1259 OID 19436)
 -- Name: kegiatan_non_pengajaran; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -390,7 +345,6 @@ CREATE TABLE public.kegiatan_non_pengajaran (
 
 
 --
--- TOC entry 253 (class 1259 OID 19435)
 -- Name: kegiatan_non_pengajaran_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -403,8 +357,6 @@ CREATE SEQUENCE public.kegiatan_non_pengajaran_id_seq
 
 
 --
--- TOC entry 5267 (class 0 OID 0)
--- Dependencies: 253
 -- Name: kegiatan_non_pengajaran_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -412,7 +364,6 @@ ALTER SEQUENCE public.kegiatan_non_pengajaran_id_seq OWNED BY public.kegiatan_no
 
 
 --
--- TOC entry 242 (class 1259 OID 19309)
 -- Name: kelas_bkd; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -451,7 +402,6 @@ CREATE TABLE public.kelas_bkd (
 
 
 --
--- TOC entry 241 (class 1259 OID 19308)
 -- Name: kelas_bkd_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -464,8 +414,6 @@ CREATE SEQUENCE public.kelas_bkd_id_seq
 
 
 --
--- TOC entry 5268 (class 0 OID 0)
--- Dependencies: 241
 -- Name: kelas_bkd_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -473,7 +421,6 @@ ALTER SEQUENCE public.kelas_bkd_id_seq OWNED BY public.kelas_bkd.id;
 
 
 --
--- TOC entry 220 (class 1259 OID 19089)
 -- Name: migrations; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -485,7 +432,6 @@ CREATE TABLE public.migrations (
 
 
 --
--- TOC entry 219 (class 1259 OID 19088)
 -- Name: migrations_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -499,8 +445,6 @@ CREATE SEQUENCE public.migrations_id_seq
 
 
 --
--- TOC entry 5269 (class 0 OID 0)
--- Dependencies: 219
 -- Name: migrations_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -508,7 +452,6 @@ ALTER SEQUENCE public.migrations_id_seq OWNED BY public.migrations.id;
 
 
 --
--- TOC entry 228 (class 1259 OID 19159)
 -- Name: pegawai; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -527,7 +470,6 @@ CREATE TABLE public.pegawai (
 
 
 --
--- TOC entry 229 (class 1259 OID 19173)
 -- Name: pegawai_role; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -538,7 +480,6 @@ CREATE TABLE public.pegawai_role (
 
 
 --
--- TOC entry 250 (class 1259 OID 19398)
 -- Name: personal_access_tokens; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -557,7 +498,6 @@ CREATE TABLE public.personal_access_tokens (
 
 
 --
--- TOC entry 249 (class 1259 OID 19397)
 -- Name: personal_access_tokens_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -570,8 +510,6 @@ CREATE SEQUENCE public.personal_access_tokens_id_seq
 
 
 --
--- TOC entry 5270 (class 0 OID 0)
--- Dependencies: 249
 -- Name: personal_access_tokens_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -579,7 +517,6 @@ ALTER SEQUENCE public.personal_access_tokens_id_seq OWNED BY public.personal_acc
 
 
 --
--- TOC entry 227 (class 1259 OID 19149)
 -- Name: roles; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -592,7 +529,6 @@ CREATE TABLE public.roles (
 
 
 --
--- TOC entry 226 (class 1259 OID 19148)
 -- Name: roles_id_role_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -605,8 +541,6 @@ CREATE SEQUENCE public.roles_id_role_seq
 
 
 --
--- TOC entry 5271 (class 0 OID 0)
--- Dependencies: 226
 -- Name: roles_id_role_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -614,7 +548,6 @@ ALTER SEQUENCE public.roles_id_role_seq OWNED BY public.roles.id_role;
 
 
 --
--- TOC entry 234 (class 1259 OID 19237)
 -- Name: sessions; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -629,7 +562,6 @@ CREATE TABLE public.sessions (
 
 
 --
--- TOC entry 248 (class 1259 OID 19376)
 -- Name: sinkron_log; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -650,7 +582,6 @@ CREATE TABLE public.sinkron_log (
 
 
 --
--- TOC entry 247 (class 1259 OID 19375)
 -- Name: sinkron_log_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -663,8 +594,6 @@ CREATE SEQUENCE public.sinkron_log_id_seq
 
 
 --
--- TOC entry 5272 (class 0 OID 0)
--- Dependencies: 247
 -- Name: sinkron_log_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -672,7 +601,6 @@ ALTER SEQUENCE public.sinkron_log_id_seq OWNED BY public.sinkron_log.id;
 
 
 --
--- TOC entry 240 (class 1259 OID 19295)
 -- Name: tarif_honor; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -691,7 +619,6 @@ CREATE TABLE public.tarif_honor (
 
 
 --
--- TOC entry 239 (class 1259 OID 19294)
 -- Name: tarif_honor_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -704,8 +631,6 @@ CREATE SEQUENCE public.tarif_honor_id_seq
 
 
 --
--- TOC entry 5273 (class 0 OID 0)
--- Dependencies: 239
 -- Name: tarif_honor_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -713,7 +638,6 @@ ALTER SEQUENCE public.tarif_honor_id_seq OWNED BY public.tarif_honor.id;
 
 
 --
--- TOC entry 252 (class 1259 OID 19416)
 -- Name: tarif_non_pengajaran; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -735,7 +659,6 @@ CREATE TABLE public.tarif_non_pengajaran (
 
 
 --
--- TOC entry 251 (class 1259 OID 19415)
 -- Name: tarif_non_pengajaran_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -748,8 +671,6 @@ CREATE SEQUENCE public.tarif_non_pengajaran_id_seq
 
 
 --
--- TOC entry 5274 (class 0 OID 0)
--- Dependencies: 251
 -- Name: tarif_non_pengajaran_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -757,7 +678,6 @@ ALTER SEQUENCE public.tarif_non_pengajaran_id_seq OWNED BY public.tarif_non_peng
 
 
 --
--- TOC entry 231 (class 1259 OID 19191)
 -- Name: users; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -774,7 +694,6 @@ CREATE TABLE public.users (
 
 
 --
--- TOC entry 230 (class 1259 OID 19190)
 -- Name: users_id_akun_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -787,8 +706,6 @@ CREATE SEQUENCE public.users_id_akun_seq
 
 
 --
--- TOC entry 5275 (class 0 OID 0)
--- Dependencies: 230
 -- Name: users_id_akun_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -796,7 +713,6 @@ ALTER SEQUENCE public.users_id_akun_seq OWNED BY public.users.id_akun;
 
 
 --
--- TOC entry 255 (class 1259 OID 19483)
 -- Name: v_honor_non_pengajaran; Type: VIEW; Schema: public; Owner: -
 --
 
@@ -845,7 +761,6 @@ CREATE VIEW public.v_honor_non_pengajaran AS
 
 
 --
--- TOC entry 246 (class 1259 OID 19360)
 -- Name: verifikasi_honor; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -864,7 +779,6 @@ CREATE TABLE public.verifikasi_honor (
 
 
 --
--- TOC entry 245 (class 1259 OID 19359)
 -- Name: verifikasi_honor_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -877,8 +791,6 @@ CREATE SEQUENCE public.verifikasi_honor_id_seq
 
 
 --
--- TOC entry 5276 (class 0 OID 0)
--- Dependencies: 245
 -- Name: verifikasi_honor_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -886,7 +798,6 @@ ALTER SEQUENCE public.verifikasi_honor_id_seq OWNED BY public.verifikasi_honor.i
 
 
 --
--- TOC entry 257 (class 1259 OID 19493)
 -- Name: verifikasi_honor_non_pengajaran; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -905,7 +816,6 @@ CREATE TABLE public.verifikasi_honor_non_pengajaran (
 
 
 --
--- TOC entry 256 (class 1259 OID 19492)
 -- Name: verifikasi_honor_non_pengajaran_id_seq; Type: SEQUENCE; Schema: public; Owner: -
 --
 
@@ -918,8 +828,6 @@ CREATE SEQUENCE public.verifikasi_honor_non_pengajaran_id_seq
 
 
 --
--- TOC entry 5277 (class 0 OID 0)
--- Dependencies: 256
 -- Name: verifikasi_honor_non_pengajaran_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
 --
 
@@ -927,7 +835,6 @@ ALTER SEQUENCE public.verifikasi_honor_non_pengajaran_id_seq OWNED BY public.ver
 
 
 --
--- TOC entry 4984 (class 2604 OID 19340)
 -- Name: akun id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -935,7 +842,6 @@ ALTER TABLE ONLY public.akun ALTER COLUMN id SET DEFAULT nextval('public.akun_id
 
 
 --
--- TOC entry 5002 (class 2604 OID 19512)
 -- Name: distribusi_sks id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -943,7 +849,6 @@ ALTER TABLE ONLY public.distribusi_sks ALTER COLUMN id SET DEFAULT nextval('publ
 
 
 --
--- TOC entry 4974 (class 2604 OID 19275)
 -- Name: dosen_semester id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -951,7 +856,6 @@ ALTER TABLE ONLY public.dosen_semester ALTER COLUMN id SET DEFAULT nextval('publ
 
 
 --
--- TOC entry 4969 (class 2604 OID 19132)
 -- Name: failed_jobs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -959,7 +863,6 @@ ALTER TABLE ONLY public.failed_jobs ALTER COLUMN id SET DEFAULT nextval('public.
 
 
 --
--- TOC entry 4968 (class 2604 OID 19102)
 -- Name: jobs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -967,7 +870,6 @@ ALTER TABLE ONLY public.jobs ALTER COLUMN id SET DEFAULT nextval('public.jobs_id
 
 
 --
--- TOC entry 4998 (class 2604 OID 19439)
 -- Name: kegiatan_non_pengajaran id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -975,7 +877,6 @@ ALTER TABLE ONLY public.kegiatan_non_pengajaran ALTER COLUMN id SET DEFAULT next
 
 
 --
--- TOC entry 4978 (class 2604 OID 19312)
 -- Name: kelas_bkd id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -983,7 +884,6 @@ ALTER TABLE ONLY public.kelas_bkd ALTER COLUMN id SET DEFAULT nextval('public.ke
 
 
 --
--- TOC entry 4967 (class 2604 OID 19092)
 -- Name: migrations id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -991,7 +891,6 @@ ALTER TABLE ONLY public.migrations ALTER COLUMN id SET DEFAULT nextval('public.m
 
 
 --
--- TOC entry 4995 (class 2604 OID 19401)
 -- Name: personal_access_tokens id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -999,7 +898,6 @@ ALTER TABLE ONLY public.personal_access_tokens ALTER COLUMN id SET DEFAULT nextv
 
 
 --
--- TOC entry 4971 (class 2604 OID 19152)
 -- Name: roles id_role; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1007,7 +905,6 @@ ALTER TABLE ONLY public.roles ALTER COLUMN id_role SET DEFAULT nextval('public.r
 
 
 --
--- TOC entry 4988 (class 2604 OID 19379)
 -- Name: sinkron_log id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1015,7 +912,6 @@ ALTER TABLE ONLY public.sinkron_log ALTER COLUMN id SET DEFAULT nextval('public.
 
 
 --
--- TOC entry 4977 (class 2604 OID 19298)
 -- Name: tarif_honor id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1023,7 +919,6 @@ ALTER TABLE ONLY public.tarif_honor ALTER COLUMN id SET DEFAULT nextval('public.
 
 
 --
--- TOC entry 4996 (class 2604 OID 19419)
 -- Name: tarif_non_pengajaran id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1031,7 +926,6 @@ ALTER TABLE ONLY public.tarif_non_pengajaran ALTER COLUMN id SET DEFAULT nextval
 
 
 --
--- TOC entry 4972 (class 2604 OID 19194)
 -- Name: users id_akun; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1039,7 +933,6 @@ ALTER TABLE ONLY public.users ALTER COLUMN id_akun SET DEFAULT nextval('public.u
 
 
 --
--- TOC entry 4986 (class 2604 OID 19363)
 -- Name: verifikasi_honor id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1047,7 +940,6 @@ ALTER TABLE ONLY public.verifikasi_honor ALTER COLUMN id SET DEFAULT nextval('pu
 
 
 --
--- TOC entry 5000 (class 2604 OID 19496)
 -- Name: verifikasi_honor_non_pengajaran id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -1055,7 +947,6 @@ ALTER TABLE ONLY public.verifikasi_honor_non_pengajaran ALTER COLUMN id SET DEFA
 
 
 --
--- TOC entry 5070 (class 2606 OID 19356)
 -- Name: akun akun_nip_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1064,7 +955,6 @@ ALTER TABLE ONLY public.akun
 
 
 --
--- TOC entry 5072 (class 2606 OID 19349)
 -- Name: akun akun_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1073,7 +963,6 @@ ALTER TABLE ONLY public.akun
 
 
 --
--- TOC entry 5074 (class 2606 OID 19358)
 -- Name: akun akun_username_sso_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1082,7 +971,6 @@ ALTER TABLE ONLY public.akun
 
 
 --
--- TOC entry 5050 (class 2606 OID 19269)
 -- Name: cache_locks cache_locks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1091,7 +979,6 @@ ALTER TABLE ONLY public.cache_locks
 
 
 --
--- TOC entry 5047 (class 2606 OID 19258)
 -- Name: cache cache_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1100,7 +987,6 @@ ALTER TABLE ONLY public.cache
 
 
 --
--- TOC entry 5101 (class 2606 OID 19527)
 -- Name: distribusi_sks distribusi_sks_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1109,7 +995,6 @@ ALTER TABLE ONLY public.distribusi_sks
 
 
 --
--- TOC entry 5040 (class 2606 OID 19236)
 -- Name: dosen_partime dosen_partime_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1118,7 +1003,6 @@ ALTER TABLE ONLY public.dosen_partime
 
 
 --
--- TOC entry 5052 (class 2606 OID 19334)
 -- Name: dosen_semester dosen_semester_id_sdm_id_smt_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1127,7 +1011,6 @@ ALTER TABLE ONLY public.dosen_semester
 
 
 --
--- TOC entry 5054 (class 2606 OID 19290)
 -- Name: dosen_semester dosen_semester_id_sdm_semester_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1136,7 +1019,6 @@ ALTER TABLE ONLY public.dosen_semester
 
 
 --
--- TOC entry 5058 (class 2606 OID 19288)
 -- Name: dosen_semester dosen_semester_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1145,7 +1027,6 @@ ALTER TABLE ONLY public.dosen_semester
 
 
 --
--- TOC entry 5038 (class 2606 OID 19225)
 -- Name: dosen_tetap dosen_tetap_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1154,7 +1035,6 @@ ALTER TABLE ONLY public.dosen_tetap
 
 
 --
--- TOC entry 5016 (class 2606 OID 19144)
 -- Name: failed_jobs failed_jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1163,7 +1043,6 @@ ALTER TABLE ONLY public.failed_jobs
 
 
 --
--- TOC entry 5018 (class 2606 OID 19147)
 -- Name: failed_jobs failed_jobs_uuid_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1172,7 +1051,6 @@ ALTER TABLE ONLY public.failed_jobs
 
 
 --
--- TOC entry 5013 (class 2606 OID 19127)
 -- Name: job_batches job_batches_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1181,7 +1059,6 @@ ALTER TABLE ONLY public.job_batches
 
 
 --
--- TOC entry 5010 (class 2606 OID 19112)
 -- Name: jobs jobs_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1190,7 +1067,6 @@ ALTER TABLE ONLY public.jobs
 
 
 --
--- TOC entry 5094 (class 2606 OID 19449)
 -- Name: kegiatan_non_pengajaran kegiatan_non_pengajaran_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1199,7 +1075,6 @@ ALTER TABLE ONLY public.kegiatan_non_pengajaran
 
 
 --
--- TOC entry 5068 (class 2606 OID 19330)
 -- Name: kelas_bkd kelas_bkd_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1208,7 +1083,6 @@ ALTER TABLE ONLY public.kelas_bkd
 
 
 --
--- TOC entry 5008 (class 2606 OID 19097)
 -- Name: migrations migrations_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1217,7 +1091,6 @@ ALTER TABLE ONLY public.migrations
 
 
 --
--- TOC entry 5024 (class 2606 OID 19172)
 -- Name: pegawai pegawai_email_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1226,7 +1099,6 @@ ALTER TABLE ONLY public.pegawai
 
 
 --
--- TOC entry 5026 (class 2606 OID 19170)
 -- Name: pegawai pegawai_id_sdm_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1235,7 +1107,6 @@ ALTER TABLE ONLY public.pegawai
 
 
 --
--- TOC entry 5028 (class 2606 OID 19168)
 -- Name: pegawai pegawai_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1244,7 +1115,6 @@ ALTER TABLE ONLY public.pegawai
 
 
 --
--- TOC entry 5030 (class 2606 OID 19179)
 -- Name: pegawai_role pegawai_role_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1253,7 +1123,6 @@ ALTER TABLE ONLY public.pegawai_role
 
 
 --
--- TOC entry 5083 (class 2606 OID 19410)
 -- Name: personal_access_tokens personal_access_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1262,7 +1131,6 @@ ALTER TABLE ONLY public.personal_access_tokens
 
 
 --
--- TOC entry 5085 (class 2606 OID 19413)
 -- Name: personal_access_tokens personal_access_tokens_token_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1271,7 +1139,6 @@ ALTER TABLE ONLY public.personal_access_tokens
 
 
 --
--- TOC entry 5020 (class 2606 OID 19158)
 -- Name: roles roles_nama_role_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1280,7 +1147,6 @@ ALTER TABLE ONLY public.roles
 
 
 --
--- TOC entry 5022 (class 2606 OID 19156)
 -- Name: roles roles_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1289,7 +1155,6 @@ ALTER TABLE ONLY public.roles
 
 
 --
--- TOC entry 5043 (class 2606 OID 19246)
 -- Name: sessions sessions_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1298,7 +1163,6 @@ ALTER TABLE ONLY public.sessions
 
 
 --
--- TOC entry 5080 (class 2606 OID 19396)
 -- Name: sinkron_log sinkron_log_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1307,7 +1171,6 @@ ALTER TABLE ONLY public.sinkron_log
 
 
 --
--- TOC entry 5062 (class 2606 OID 19306)
 -- Name: tarif_honor tarif_honor_jenis_kelas_jabatan_golongan_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1316,7 +1179,6 @@ ALTER TABLE ONLY public.tarif_honor
 
 
 --
--- TOC entry 5064 (class 2606 OID 19304)
 -- Name: tarif_honor tarif_honor_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1325,7 +1187,6 @@ ALTER TABLE ONLY public.tarif_honor
 
 
 --
--- TOC entry 5088 (class 2606 OID 19434)
 -- Name: tarif_non_pengajaran tarif_non_pengajaran_kode_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1334,7 +1195,6 @@ ALTER TABLE ONLY public.tarif_non_pengajaran
 
 
 --
--- TOC entry 5090 (class 2606 OID 19432)
 -- Name: tarif_non_pengajaran tarif_non_pengajaran_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1343,7 +1203,6 @@ ALTER TABLE ONLY public.tarif_non_pengajaran
 
 
 --
--- TOC entry 5032 (class 2606 OID 19210)
 -- Name: users users_nip_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1352,7 +1211,6 @@ ALTER TABLE ONLY public.users
 
 
 --
--- TOC entry 5034 (class 2606 OID 19203)
 -- Name: users users_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1361,7 +1219,6 @@ ALTER TABLE ONLY public.users
 
 
 --
--- TOC entry 5036 (class 2606 OID 19212)
 -- Name: users users_username_sso_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1370,7 +1227,6 @@ ALTER TABLE ONLY public.users
 
 
 --
--- TOC entry 5076 (class 2606 OID 19374)
 -- Name: verifikasi_honor verifikasi_honor_id_sdm_id_smt_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1379,7 +1235,6 @@ ALTER TABLE ONLY public.verifikasi_honor
 
 
 --
--- TOC entry 5096 (class 2606 OID 19507)
 -- Name: verifikasi_honor_non_pengajaran verifikasi_honor_non_pengajaran_id_sdm_id_smt_unique; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1388,7 +1243,6 @@ ALTER TABLE ONLY public.verifikasi_honor_non_pengajaran
 
 
 --
--- TOC entry 5098 (class 2606 OID 19505)
 -- Name: verifikasi_honor_non_pengajaran verifikasi_honor_non_pengajaran_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1397,7 +1251,6 @@ ALTER TABLE ONLY public.verifikasi_honor_non_pengajaran
 
 
 --
--- TOC entry 5078 (class 2606 OID 19372)
 -- Name: verifikasi_honor verifikasi_honor_pkey; Type: CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1406,7 +1259,6 @@ ALTER TABLE ONLY public.verifikasi_honor
 
 
 --
--- TOC entry 5045 (class 1259 OID 19259)
 -- Name: cache_expiration_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1414,7 +1266,6 @@ CREATE INDEX cache_expiration_index ON public.cache USING btree (expiration);
 
 
 --
--- TOC entry 5048 (class 1259 OID 19270)
 -- Name: cache_locks_expiration_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1422,7 +1273,6 @@ CREATE INDEX cache_locks_expiration_index ON public.cache_locks USING btree (exp
 
 
 --
--- TOC entry 5099 (class 1259 OID 19528)
 -- Name: distribusi_sks_id_sdm_id_tahun_akademik_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1430,7 +1280,6 @@ CREATE INDEX distribusi_sks_id_sdm_id_tahun_akademik_index ON public.distribusi_
 
 
 --
--- TOC entry 5055 (class 1259 OID 19335)
 -- Name: dosen_semester_id_smt_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1438,7 +1287,6 @@ CREATE INDEX dosen_semester_id_smt_index ON public.dosen_semester USING btree (i
 
 
 --
--- TOC entry 5056 (class 1259 OID 19291)
 -- Name: dosen_semester_nip_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1446,7 +1294,6 @@ CREATE INDEX dosen_semester_nip_index ON public.dosen_semester USING btree (nip)
 
 
 --
--- TOC entry 5059 (class 1259 OID 19292)
 -- Name: dosen_semester_semester_kelompok_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1454,7 +1301,6 @@ CREATE INDEX dosen_semester_semester_kelompok_index ON public.dosen_semester USI
 
 
 --
--- TOC entry 5014 (class 1259 OID 19145)
 -- Name: failed_jobs_connection_queue_failed_at_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1462,7 +1308,6 @@ CREATE INDEX failed_jobs_connection_queue_failed_at_index ON public.failed_jobs 
 
 
 --
--- TOC entry 5011 (class 1259 OID 19113)
 -- Name: jobs_queue_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1470,7 +1315,6 @@ CREATE INDEX jobs_queue_index ON public.jobs USING btree (queue);
 
 
 --
--- TOC entry 5091 (class 1259 OID 19450)
 -- Name: kegiatan_non_pengajaran_id_sdm_id_smt_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1478,7 +1322,6 @@ CREATE INDEX kegiatan_non_pengajaran_id_sdm_id_smt_index ON public.kegiatan_non_
 
 
 --
--- TOC entry 5092 (class 1259 OID 19451)
 -- Name: kegiatan_non_pengajaran_id_smt_id_katgiat_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1486,7 +1329,6 @@ CREATE INDEX kegiatan_non_pengajaran_id_smt_id_katgiat_index ON public.kegiatan_
 
 
 --
--- TOC entry 5065 (class 1259 OID 19331)
 -- Name: kelas_bkd_id_sdm_id_smt_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1494,7 +1336,6 @@ CREATE INDEX kelas_bkd_id_sdm_id_smt_index ON public.kelas_bkd USING btree (id_s
 
 
 --
--- TOC entry 5066 (class 1259 OID 19332)
 -- Name: kelas_bkd_id_smt_status_hasil_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1502,7 +1343,6 @@ CREATE INDEX kelas_bkd_id_smt_status_hasil_index ON public.kelas_bkd USING btree
 
 
 --
--- TOC entry 5081 (class 1259 OID 19414)
 -- Name: personal_access_tokens_expires_at_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1510,7 +1350,6 @@ CREATE INDEX personal_access_tokens_expires_at_index ON public.personal_access_t
 
 
 --
--- TOC entry 5086 (class 1259 OID 19411)
 -- Name: personal_access_tokens_tokenable_type_tokenable_id_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1518,7 +1357,6 @@ CREATE INDEX personal_access_tokens_tokenable_type_tokenable_id_index ON public.
 
 
 --
--- TOC entry 5041 (class 1259 OID 19248)
 -- Name: sessions_last_activity_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1526,7 +1364,6 @@ CREATE INDEX sessions_last_activity_index ON public.sessions USING btree (last_a
 
 
 --
--- TOC entry 5044 (class 1259 OID 19247)
 -- Name: sessions_user_id_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1534,7 +1371,6 @@ CREATE INDEX sessions_user_id_index ON public.sessions USING btree (user_id);
 
 
 --
--- TOC entry 5060 (class 1259 OID 19307)
 -- Name: tarif_honor_jenis_index; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -1542,7 +1378,6 @@ CREATE INDEX tarif_honor_jenis_index ON public.tarif_honor USING btree (jenis);
 
 
 --
--- TOC entry 5107 (class 2606 OID 19350)
 -- Name: akun akun_nip_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1551,7 +1386,6 @@ ALTER TABLE ONLY public.akun
 
 
 --
--- TOC entry 5106 (class 2606 OID 19230)
 -- Name: dosen_partime dosen_partime_nip_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1560,7 +1394,6 @@ ALTER TABLE ONLY public.dosen_partime
 
 
 --
--- TOC entry 5105 (class 2606 OID 19219)
 -- Name: dosen_tetap dosen_tetap_nip_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1569,7 +1402,6 @@ ALTER TABLE ONLY public.dosen_tetap
 
 
 --
--- TOC entry 5102 (class 2606 OID 19185)
 -- Name: pegawai_role pegawai_role_id_role_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1578,7 +1410,6 @@ ALTER TABLE ONLY public.pegawai_role
 
 
 --
--- TOC entry 5103 (class 2606 OID 19180)
 -- Name: pegawai_role pegawai_role_nip_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1587,7 +1418,6 @@ ALTER TABLE ONLY public.pegawai_role
 
 
 --
--- TOC entry 5104 (class 2606 OID 19204)
 -- Name: users users_nip_foreign; Type: FK CONSTRAINT; Schema: public; Owner: -
 --
 
@@ -1595,11 +1425,9 @@ ALTER TABLE ONLY public.users
     ADD CONSTRAINT users_nip_foreign FOREIGN KEY (nip) REFERENCES public.pegawai(nip) ON UPDATE CASCADE ON DELETE CASCADE;
 
 
--- Completed on 2026-12-01 12:18:47
-
 --
 -- PostgreSQL database dump complete
 --
 
-\unrestrict Qtw7HXf4LfYhIVh31EaOVQhfgqx1NxncUahX4d2M2ThAQOa40QQNsDLYb4N4RHa
+\unrestrict t37eCYwbBlE2iEokwZvORyWOwFgAsBesGzftGFXQGvKZvq64Fa0XSEoyk6UBags
 
