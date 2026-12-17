@@ -35,7 +35,7 @@ export default function LandingPage() {
               className="inline-flex items-center justify-center gap-3 bg-white border-2 border-[#2b88d8] text-[#2b88d8] hover:bg-[#2b88d8] hover:text-white px-10 py-4 rounded-xl font-semibold text-[18px] transition-all w-full max-w-[340px] shadow-sm hover:shadow-lg hover:-translate-y-1"
             >
               <i className="fa-solid fa-user"></i>
-              Login Biasa
+              Login
             </Link>
           </div>
         </div>

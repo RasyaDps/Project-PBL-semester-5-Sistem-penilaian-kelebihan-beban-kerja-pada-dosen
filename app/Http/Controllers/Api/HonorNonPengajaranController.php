@@ -280,4 +280,6 @@ class HonorNonPengajaranController extends Controller
             ? ['kode' => 'm', 'label' => 'M']
             : ['kode' => 'bukan_m', 'label' => $k !== '' ? $k : 'Kosong'];
     }
+
 }
+

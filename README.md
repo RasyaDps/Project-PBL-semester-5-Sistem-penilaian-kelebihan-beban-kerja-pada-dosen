@@ -30,7 +30,8 @@ Alurnya: data ditarik (sinkronisasi) → honor dihitung → Keuangan memverifika
 
 ```bash
 # 1. Ambil kode, lalu masuk ke folder proyek
-cd Sistem_Integrasi
+git clone https://github.com/<username>/Project-PBL-semester-5-Sistem-penilaian-kelebihan-beban-kerja-pada-dosen.git
+cd Project-PBL-semester-5-Sistem-penilaian-kelebihan-beban-kerja-pada-dosen
 
 # 2. Pasang dependensi
 composer install
@@ -41,6 +42,20 @@ npm install exceljs        # bila belum ada di package.json
 cp .env.example .env       # Windows: copy .env.example .env
 php artisan key:generate
 ```
+
+> **Bila muncul error `Class "Laravel\Sanctum\Sanctum" not found`** (saat `composer install`, `php artisan serve`, atau `package:discover`), jalankan:
+>
+> ```bash
+> composer require laravel/sanctum --no-scripts
+> php artisan package:discover --ansi
+> ```
+
+> **Nama file harus sama dengan nama class (PSR-4).** Bila `composer install` menampilkan `does not comply with psr-4 autoloading standard ... Skipping`, ada file yang huruf besar/kecil namanya tidak sama dengan class-nya (misal `Ssocontroller.php`, seharusnya `SsoController.php`). Masih bisa jalan di Windows, tetapi akan gagal pada dua kondisi:
+>
+> 1. **Di server Linux (hosting/deployment) atau Docker.** Sistem file Linux membedakan huruf besar dan kecil, sehingga Laravel melempar `Class "..." not found` saat memanggil `SsoController`, `DosenTetap`, atau seeder terkait.
+> 2. **Saat mode optimasi Composer** (`composer install --optimize-autoloader` atau `composer dump-autoload -o`). Composer men-skip file yang melanggar PSR-4, sehingga class tidak masuk classmap dan tidak ditemukan, bahkan di Windows.
+>
+> Untuk menjalankan di Linux atau deploy, pastikan nama file diubah sesuai nama class-nya.
 
 Buat database PostgreSQL kosong (misal `sistem_integrasi`), lalu isi bagian database di `.env`:
 
@@ -85,8 +100,7 @@ Catatan:
 - File dump PostgreSQL 17/18 berisi perintah `\restrict` dan `\unrestrict` yang hanya dikenali `psql`. Bila kamu memakai DBeaver dan muncul error, hapus dua baris itu (awal dan akhir file) atau pakai `psql`.
 - Pesan `unrecognized configuration parameter "transaction_timeout"` berarti PostgreSQL-mu lebih lama dari 17; barisnya boleh dihapus dari `pgsql-schema.sql`.
 
-Setelah itu, **buat akun Super Admin pertama**, karena `data-awal.sql` hanya berisi role dan catatan migrasi, sehingga belum ada pegawai maupun akun
-(lihat bagian *Login pertama*). Isi tarif non-pengajaran bila tabel `tarif_non_pengajaran` masih kosong:
+Setelah itu, buat akun untuk login lewat seeder di bagian *Login pertama*, karena `data-awal.sql` hanya berisi role dan catatan migrasi. Isi tarif non-pengajaran bila tabel `tarif_non_pengajaran` masih kosong:
 
 ```bash
 php artisan db:seed --class=TarifNonPengajaranSeeder
@@ -182,33 +196,7 @@ Setelah mengubah `.env`: `php artisan config:clear`.
 
 ## Login pertama
 
-**Akun Super Admin pertama** (aman untuk semua environment). Isi `NIP`, `Nama`, dan `username SSO` (kosongkan bila hanya memakai password):
-
-```sql
-INSERT INTO pegawai (nip, nama_pegawai, created_at, updated_at)
-VALUES ('ISI_NIP', 'Nama Admin', now(), now());
-
-INSERT INTO pegawai_role (nip, id_role) VALUES ('ISI_NIP', 1);   -- 1 = Super Admin
-
-INSERT INTO akun (nip, username_sso, status_akun, created_at, updated_at)
-VALUES ('ISI_NIP', 'ISI_USERNAME_SSO', 'aktif', now(), now());   -- username_sso boleh NULL
-```
-
-Dengan SSO, login lewat tombol SSO memakai akun CAS yang `nip` atau `username_sso`-nya cocok dengan baris di atas.
-Untuk login dengan password, buat hash-nya dengan Laravel lalu simpan:
-
-```bash
-php artisan tinker --execute="echo Hash::make('PasswordSementara');"
-```
-
-```sql
-UPDATE akun SET password = '$2y$...hasil_di_atas...' WHERE nip = 'ISI_NIP';
-```
-
-Pakai hash dari Laravel (`$2y$`). Hash dari `crypt()` PostgreSQL berawalan `$2a$` dan dapat ditolak oleh Laravel.
-Ganti password sementara itu setelah login pertama.
-
-**Akun uji coba** (hanya untuk pengembangan): seeder membuat akun dummy yang memegang kelima role.
+Setelah `php artisan migrate`, jalankan seeder akun dummy. Akun ini memegang kelima role, jadi bisa langsung dipakai untuk menarik data pegawai:
 
 ```bash
 php artisan db:seed --class=AkunDummySeeder
@@ -218,7 +206,7 @@ php artisan db:seed --class=AkunDummySeeder
 - Password: nilai `SEED_DUMMY_PASSWORD` di `.env` (bawaan `Password123!`)
 - Seeder ini ditolak di environment production.
 
-Akun asli lainnya dibuat otomatis saat pegawai ditarik dari Academia (password kosong, login lewat SSO). Pegawai yang belum punya role diberi role **Dosen**. Role lain diatur Super Admin di *Manajemen Role*.
+Setelah login, tarik data pegawai dari Academia lewat menu Master Data. Akun asli lainnya dibuat otomatis saat pegawai ditarik (password kosong, login lewat SSO). Pegawai yang belum punya role diberi role **Dosen**. Role lain diatur Super Admin di *Manajemen Role*.
 
 ## Role dan fungsinya
 
@@ -305,6 +293,8 @@ PDF disimpan di `storage/app/private/perdir` dan hanya dapat dibuka lewat endpoi
 | "Cookie login SSO tidak terbaca" atau "Sesi login SSO tidak valid" | Cookie tidak sampai ke callback, biasanya karena aplikasi dibuka lewat host lain (`127.0.0.1`, nama virtual host) padahal callback ke `localhost`. Buka dari `http://localhost:3000`, beri `SESSION_COOKIE` unik, hapus cookie localhost, jangan refresh halaman callback. |
 | `relation "..." already exists` saat menjalankan `pgsql-schema.sql` | Database tidak kosong. Buat database baru, atau hapus dan buat ulang, lalu jalankan `pgsql-schema.sql` lagi. |
 | `\restrict` tidak dikenali (DBeaver) | Jalankan lewat `psql`, atau hapus baris `\restrict`/`\unrestrict` dari `pgsql-schema.sql`. |
+| `Class "Laravel\Sanctum\Sanctum" not found` saat `composer install`, `php artisan serve`, atau `package:discover` | Paket Sanctum belum terpasang di `vendor/`. Jalankan `composer require laravel/sanctum --no-scripts`, lalu `php artisan package:discover --ansi`. |
+| Peringatan `does not comply with psr-4 autoloading standard ... Skipping` | Nama file tidak sama persis (huruf besar/kecil) dengan nama class-nya, misal `Ssocontroller.php` seharusnya `SsoController.php`. Terjadi bila file diganti nama di Windows lalu di-push ke Git. Ganti nama file sesuai class (lihat catatan di bagian Instalasi). |
 | `php artisan migrate` error `relation ... already exists` | Catatan di tabel `migrations` (`data-awal.sql`) tidak cocok dengan struktur `pgsql-schema.sql`, misal keduanya di-dump pada waktu berbeda. Buat ulang database kosong, lalu dump ulang keduanya dari database yang sama (lihat *Memperbarui baseline*). |
 | Layar putih/tidak ada gaya di `localhost:3000` | `npm run dev` belum jalan atau port Vite bentrok. |
 | `Failed to resolve import "exceljs"` | `npm install exceljs`, lalu `npm run dev -- --force`. |

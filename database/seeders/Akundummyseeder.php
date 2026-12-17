@@ -27,7 +27,7 @@ class AkunDummySeeder extends Seeder
     /** [nip, nama, status_pegawai, jenis_sdm, [roles], dosen(null | [golongan, jabfung, prodi, kelompok])] */
     private const AKUN = [
         // satu akun dev yang memegang kelima role; setelah login muncul halaman pilih role
-        ['2407411003', 'Akun Dev', 'Aktif', 'Dosen',
+        ['990000000000000001', 'Akun Dev', 'Aktif', 'Dosen',
             ['Pimpinan', 'Keuangan', 'Super Admin', 'Admin Input', 'Dosen'],
             ['Gol III', 'Lektor', 'Teknik Informatika dan Komputer', 'DS']],
     ];

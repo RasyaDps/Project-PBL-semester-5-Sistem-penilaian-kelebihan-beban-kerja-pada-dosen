@@ -15,7 +15,7 @@ function BadgeVerifikasi({ label }) {
       <span className="inline-flex px-3 py-1.5 rounded-full border border-green-200 bg-green-50 text-green-600 text-[12px] font-bold">
         <i className="fa-solid fa-circle-check mr-1.5 self-center"></i> Terverifikasi
       </span>
-    );
+    );A
   }
   if (label === 'Ditolak') {
     return (
