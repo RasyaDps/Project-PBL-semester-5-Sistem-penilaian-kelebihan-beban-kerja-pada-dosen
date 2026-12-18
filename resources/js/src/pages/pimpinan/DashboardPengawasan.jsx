@@ -14,12 +14,43 @@ const ringkas = (n) => {
 };
 
 // Dashboard Pimpinan dan Keuangan: ringkasan dosen, nominal honor yang sudah diverifikasi, dan status verifikasi.
+// Progres verifikasi: nominal yang sudah diverifikasi dibanding total seluruh honor pada periode itu.
+function ProgresVerifikasi({ data, memuat, galat }) {
+  if (memuat) return <div className="flex justify-center py-6"><Spinner ukuran={28} /></div>;
+  if (galat || !data) return <p className="text-[13px] text-slate-400 font-medium">Total seluruh honor belum dapat dimuat.</p>;
+
+  const persen = Math.min(100, Math.max(0, Number(data.persen) || 0));
+  const format = (n) => String(n).replace('.', ',');
+  return (
+    <div>
+      <div className="flex items-baseline justify-between mb-2">
+        <span className="text-[14px] font-bold text-slate-800">Progres Verifikasi Honor</span>
+        <span className="text-[20px] font-extrabold text-emerald-600">{format(persen)}%</span>
+      </div>
+      <div className="h-3 w-full rounded-full bg-slate-100 overflow-hidden" role="progressbar" aria-valuenow={persen} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-full rounded-full bg-emerald-500 transition-all duration-500" style={{ width: `${persen}%` }}></div>
+      </div>
+      <p className="mt-3 text-[13.5px] text-slate-600 font-medium leading-relaxed">
+        <span className="font-extrabold text-slate-900">{rp(data.terverifikasi)}</span> sudah diverifikasi dari total honor{' '}
+        <span className="font-extrabold text-slate-900">{rp(data.semua)}</span>
+      </p>
+      <div className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-[13px] text-slate-500 font-medium">
+        <span className="inline-flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>Terverifikasi {ringkas(data.terverifikasi)}</span>
+        <span className="inline-flex items-center gap-2"><span className="w-2.5 h-2.5 rounded-full bg-slate-300"></span>Belum diverifikasi {ringkas(data.belum)}</span>
+      </div>
+    </div>
+  );
+}
+
 export default function DashboardPengawasan() {
   const [semester, setSemester] = useState([]);
   const [smt, setSmt] = useState('');
   const [ringkasan, setRingkasan] = useState(null);
   const [rekap, setRekap] = useState([]);
   const [memuat, setMemuat] = useState(false);
+  const [totalSemua, setTotalSemua] = useState(null); // { semua, terverifikasi, belum, persen }
+  const [memuatTotal, setMemuatTotal] = useState(false);
+  const [galatTotal, setGalatTotal] = useState(false);
   const [pesanError, setPesanError] = useState('');
 
   useEffect(() => {
@@ -46,6 +77,22 @@ export default function DashboardPengawasan() {
       })
       .catch((e) => !batal && setPesanError(e.message))
       .finally(() => !batal && setMemuat(false));
+    return () => {
+      batal = true;
+    };
+  }, [smt]);
+
+  // total seluruh honor dihitung terpisah (lebih berat) supaya dashboard lain tidak ikut menunggu
+  useEffect(() => {
+    if (!smt) return undefined;
+    let batal = false;
+    setMemuatTotal(true);
+    setGalatTotal(false);
+    honorApi
+      .dashboardTotalHonor(smt)
+      .then((d) => !batal && setTotalSemua(d))
+      .catch(() => !batal && (setTotalSemua(null), setGalatTotal(true)))
+      .finally(() => !batal && setMemuatTotal(false));
     return () => {
       batal = true;
     };
@@ -137,6 +184,9 @@ export default function DashboardPengawasan() {
 
           <PanelGrafik judul="Komposisi Honor Terverifikasi" sub={`Total ${rp(totalHonor)}`}>
             <GrafikDonat data={komposisi} tengah={{ nilai: ringkas(totalHonor), judul: 'total bruto' }} format={ringkas} />
+            <div className="mt-6 pt-5 border-t border-slate-100">
+              <ProgresVerifikasi data={totalSemua} memuat={memuatTotal} galat={galatTotal} />
+            </div>
           </PanelGrafik>
 
           <PanelGrafik judul="Honor Terverifikasi per Jurusan" sub="Total bruto yang sudah disetujui Keuangan" className="xl:col-span-2">

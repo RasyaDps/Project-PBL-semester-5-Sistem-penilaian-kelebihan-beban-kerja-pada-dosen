@@ -73,6 +73,7 @@ Route::post('tarif-honor/sinkron-academia', [TarifHonorController::class, 'sinkr
 Route::get('rekap-honor', [RekapHonorController::class, 'index']);
 
 Route::get('dashboard/ringkasan', [DashboardController::class, 'ringkasan']);
+Route::get('dashboard/total-honor', [DashboardController::class, 'totalHonor']);
 Route::get('dashboard/admin', [DashboardController::class, 'admin']);
 
 Route::get('perdir', [PerdirController::class, 'index']);

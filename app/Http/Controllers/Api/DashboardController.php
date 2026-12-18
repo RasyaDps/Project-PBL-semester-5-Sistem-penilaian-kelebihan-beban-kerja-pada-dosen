@@ -8,11 +8,13 @@ use App\Services\Bkd\VerifikasiHonor;
 use App\Support\SemesterHelper;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Data ringkas untuk dashboard.
  *  GET /api/dashboard/ringkasan?smt=  : Pimpinan/Keuangan (jumlah dosen, status verifikasi per jenis honor)
+ *  GET /api/dashboard/total-honor?smt= : Pimpinan/Keuangan (nominal honor yang sudah diverifikasi dibanding total seluruh honor)
  *  GET /api/dashboard/admin           : Super Admin (jumlah akun per status dan per role)
  * Nominal honor per jurusan diambil frontend dari /api/rekap-honor (hanya yang terverifikasi).
  */
@@ -48,6 +50,105 @@ class DashboardController extends Controller
             'terverifikasi' => $peng['terverifikasi'] + $non['terverifikasi'],
             'ditolak' => $peng['ditolak'] + $non['ditolak'],
         ], 'semester' => ['kode' => $smt, 'label' => SemesterHelper::label($smt)]]);
+    }
+
+    /**
+     * Nominal honor yang sudah diverifikasi dibanding total seluruh honor pada satu semester.
+     * Total seluruh honor = honor yang sudah terverifikasi (angka yang terkunci saat verifikasi)
+     * + honor yang belum terverifikasi (dihitung dari data saat ini). Honor yang ditolak ikut dihitung sebagai belum terverifikasi.
+     */
+    public function totalHonor(Request $request): JsonResponse
+    {
+        $smt = (string) $request->query('smt', SemesterHelper::terkini());
+        if (!SemesterHelper::valid($smt)) {
+            return response()->json(['message' => 'Periode tidak valid.'], 422);
+        }
+
+        $peng = $this->nominalPengajaran($smt);
+        $non = $this->nominalNonPengajaran($smt);
+        $semua = $peng['semua'] + $non['semua'];
+        $ok = $peng['terverifikasi'] + $non['terverifikasi'];
+
+        return response()->json(['data' => [
+            'pengajaran' => $peng,
+            'nonPengajaran' => $non,
+            'semua' => $semua,
+            'terverifikasi' => $ok,
+            'belum' => max(0, $semua - $ok),
+            'persen' => $semua > 0 ? round($ok / $semua * 100, 1) : 0,
+        ], 'semester' => ['kode' => $smt, 'label' => SemesterHelper::label($smt)]]);
+    }
+
+    /** @return array{semua:int,terverifikasi:int} */
+    private function nominalPengajaran(string $smt): array
+    {
+        $ids = DB::table('distribusi_sks')->where('id_tahun_akademik', $smt)->distinct()->pluck('id_sdm')->all();
+        $terverif = DB::table(VerifikasiHonor::tabel(VerifikasiHonor::PENGAJARAN))
+            ->where('id_smt', $smt)->where('status', 'terverifikasi')->get(['id_sdm', 'bruto_saat_verifikasi'])->keyBy('id_sdm');
+
+        // menghitung honor tiap dosen cukup berat: hasilnya disimpan sebentar. Status verifikasi tetap dibaca langsung agar selalu terbaru.
+        $saatIni = Cache::remember("dashboard.bruto.pengajaran.$smt", 300, function () use ($ids, $smt) {
+            $out = [];
+            foreach ($ids as $id) {
+                $out[$id] = VerifikasiHonor::bruto(VerifikasiHonor::PENGAJARAN, $id, $smt);
+            }
+
+            return $out;
+        });
+
+        $semua = $ok = 0;
+        foreach (array_unique(array_merge($ids, $terverif->keys()->all())) as $id) {
+            $hitung = $saatIni[$id] ?? VerifikasiHonor::bruto(VerifikasiHonor::PENGAJARAN, $id, $smt);
+            if ($terverif->has($id)) {
+                $nilai = $terverif[$id]->bruto_saat_verifikasi !== null ? (int) $terverif[$id]->bruto_saat_verifikasi : $hitung;
+                $ok += $nilai;
+                $semua += $nilai;
+            } else {
+                $semua += $hitung;
+            }
+        }
+
+        return ['semua' => $semua, 'terverifikasi' => $ok];
+    }
+
+    /** @return array{semua:int,terverifikasi:int} satu angka per dosen per kategori (Pendidikan / Penunjang) */
+    private function nominalNonPengajaran(string $smt): array
+    {
+        $pasangan = [];
+        foreach (DB::table('kegiatan_non_pengajaran')->where('id_smt', $smt)->get(['id_sdm', 'id_katgiat', 'kategori']) as $r) {
+            $tab = HonorNonPengajaran::tab(HonorNonPengajaran::jenisKegiatan((array) $r));
+            $pasangan[$r->id_sdm][$tab === HonorNonPengajaran::TAB_PENUNJANG ? 'penunjang' : 'pendidikan'] = true;
+        }
+        $terverif = DB::table('verifikasi_honor_non_pengajaran')->where('id_smt', $smt)->where('status', 'terverifikasi')
+            ->get(['id_sdm', 'kategori', 'bruto_saat_verifikasi'])->groupBy('id_sdm')->map(fn ($g) => $g->keyBy('kategori'));
+
+        $saatIni = Cache::remember("dashboard.bruto.non-pengajaran.$smt", 300, function () use ($pasangan, $smt) {
+            $out = [];
+            foreach ($pasangan as $id => $kategori) {
+                foreach (array_keys($kategori) as $k) {
+                    $out["$id|$k"] = VerifikasiHonor::bruto(VerifikasiHonor::jenisDariKategori($k), $id, $smt);
+                }
+            }
+
+            return $out;
+        });
+
+        $semua = $ok = 0;
+        foreach ($pasangan as $id => $kategori) {
+            foreach (array_keys($kategori) as $k) {
+                $hitung = $saatIni["$id|$k"] ?? VerifikasiHonor::bruto(VerifikasiHonor::jenisDariKategori($k), $id, $smt);
+                $baris = $terverif->get($id)?->get($k);
+                if ($baris) {
+                    $nilai = $baris->bruto_saat_verifikasi !== null ? (int) $baris->bruto_saat_verifikasi : $hitung;
+                    $ok += $nilai;
+                    $semua += $nilai;
+                } else {
+                    $semua += $hitung;
+                }
+            }
+        }
+
+        return ['semua' => $semua, 'terverifikasi' => $ok];
     }
 
     public function admin(): JsonResponse
