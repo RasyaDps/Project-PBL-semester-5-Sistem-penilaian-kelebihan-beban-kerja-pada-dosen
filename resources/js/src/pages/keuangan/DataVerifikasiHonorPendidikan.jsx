@@ -355,6 +355,7 @@ export default function DataHonorPendidikanKeuangan() {
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px]">NAMA MAHASISWA</th>
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px] text-center">SKS</th>
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px]">STATUS</th>
+                        <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px]">KETERANGAN</th>
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px] text-right">TARIF SBM</th>
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px] text-right">SUBTOTAL</th>
                       </tr>
@@ -368,11 +369,9 @@ export default function DataHonorPendidikanKeuangan() {
                           <td className="px-5 py-3">{row.mahasiswa || '-'}</td>
                           <td className="px-5 py-3 text-center">{row.sks ?? '-'}</td>
                           <td className="px-5 py-3">{row.status || '-'}</td>
+                          <td className="px-5 py-3 text-[12px] text-slate-500 max-w-[260px]">{row.keterangan || '-'}</td>
                           <td className="px-5 py-3 text-right">
                             {row.tarif}
-                            {row.statusHonor === 'cek' && row.catatan && (
-                              <div className="text-[11px] text-amber-600 font-normal mt-0.5">{row.catatan}</div>
-                            )}
                           </td>
                           <td className="px-5 py-3 text-right font-bold text-slate-900">
                             {row.statusHonor === 'dibayar' ? rp(row.subtotal) : '-'}
@@ -384,7 +383,7 @@ export default function DataHonorPendidikanKeuangan() {
                       <tr>
                         <td colSpan={group.baris.some((r) => r.kategoriDosen) ? 3 : 2} className="px-5 py-4 text-[14px]">Total</td>
                         <td className="px-5 py-4 text-left">{group.totalMahasiswa}</td>
-                        <td colSpan="3"></td>
+                        <td colSpan="4"></td>
                         <td className="px-5 py-4 text-right text-[14px]">{rp(group.totalSubtotal)}</td>
                       </tr>
                     </tfoot>

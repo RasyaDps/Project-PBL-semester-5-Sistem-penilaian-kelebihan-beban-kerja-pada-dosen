@@ -215,6 +215,20 @@ class HonorNonPengajaran
 
         $dasar = (int) ($gol === 'IV' ? $t['honor_gol_iv'] : $t['honor_gol_iii']);
         $persen = (int) $t['persen'];
+        $catatanPersen = null;
+        if (in_array($kode, ['SKRIPSI_PEMBIMBING_1', 'SKRIPSI_PEMBIMBING_2'], true)) {
+            // SBM: 60%/40% hanya bila dibimbing lebih dari 1 dosen; pembimbing tunggal 100%
+            $jmlDosen = (int) ($b['jumlah_dosen'] ?? 0);
+            if ($jmlDosen < 1) {
+                $o['catatan_honor'] = 'Jumlah pembimbing skripsi/TA tidak diketahui (aktivitas SISTER tidak ketemu): periksa apakah pembimbing tunggal (100%) atau lebih dari satu (60%/40%).';
+
+                return $o;
+            }
+            if ($jmlDosen === 1) {
+                $persen = 100;
+                $catatanPersen = 'Pembimbing tunggal: 100% dari tarif.';
+            }
+        }
         $o['golongan_tarif'] = $gol;
         $o['tarif'] = $dasar;
         $o['persen_tarif'] = $persen;
@@ -227,6 +241,9 @@ class HonorNonPengajaran
             : ((string) ($b['id_katgiat'] ?? '') === '141100'
                 ? 'Jumlah mahasiswa seminar proposal belum tersedia dari SISTER: dihitung 1 mahasiswa. Sesuaikan bila lebih.'
                 : null);
+        if ($catatanPersen) {
+            $o['catatan_honor'] = trim(($o['catatan_honor'] ?? '') . ' ' . $catatanPersen);
+        }
         if ($golongan !== null && !preg_match('/\bIV\b|\bIII\b/i', $golongan)) {
             $o['catatan_honor'] = trim(($o['catatan_honor'] ?? '') . ' Golongan di bawah III memakai tarif Gol III.');
         }

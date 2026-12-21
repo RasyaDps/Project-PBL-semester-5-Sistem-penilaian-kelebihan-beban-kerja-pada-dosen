@@ -190,7 +190,7 @@ export default function HonorNonPengajaranDosen() {
             grupTab.map((group) => (
               <div key={group.jenis} className="mb-8 border border-slate-200 rounded-xl overflow-hidden shadow-sm">
                 <div className="overflow-x-auto">
-                  <table className="w-full text-left text-[13px] border-collapse min-w-max">
+                  <table className="w-full text-left text-[13px] border-collapse min-w-[1100px]">
                     <thead className="bg-[#f8fafc] border-b border-slate-200 text-slate-700">
                       <tr>
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px]">NAMA KEGIATAN</th>
@@ -199,6 +199,7 @@ export default function HonorNonPengajaranDosen() {
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px]">NAMA MAHASISWA</th>
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px] text-center">SKS</th>
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px]">STATUS</th>
+                        <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px]">KETERANGAN</th>
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px] text-right">TARIF SBM</th>
                         <th className="px-5 py-4 font-extrabold uppercase tracking-wider text-[12px] text-right">SUBTOTAL</th>
                       </tr>
@@ -206,12 +207,13 @@ export default function HonorNonPengajaranDosen() {
                     <tbody className="divide-y divide-slate-100 font-medium text-slate-600 bg-white">
                       {group.baris.map((row, rIdx) => (
                         <tr key={rIdx} className="hover:bg-slate-50/50 align-top">
-                          <td className="px-5 py-3 font-bold text-slate-800 w-[20%]">{group.jenis}</td>
-                          {group.baris.some((r) => r.kategoriDosen) && <td className="px-5 py-3">{row.kategoriDosen || '-'}</td>}
-                          <td className="px-5 py-3 w-[25%]">{row.judul || '-'}</td>
+                          <td className="px-5 py-3 font-bold text-slate-800 whitespace-nowrap">{group.jenis}</td>
+                          {group.baris.some((r) => r.kategoriDosen) && <td className="px-5 py-3 min-w-[150px]">{row.kategoriDosen || '-'}</td>}
+                          <td className="px-5 py-3 min-w-[260px]">{row.judul || '-'}</td>
                           <td className="px-5 py-3">{row.mahasiswa || '-'}</td>
                           <td className="px-5 py-3 text-center">{row.sks != null ? angka(row.sks) : '-'}</td>
                           <td className="px-5 py-3">{row.status || '-'}</td>
+                          <td className="px-5 py-3 text-[12px] text-slate-500 min-w-[200px] max-w-[280px]">{row.keterangan || '-'}</td>
                           <td className="px-5 py-3 text-right">
                             {row.tarif}
                           </td>
@@ -229,7 +231,7 @@ export default function HonorNonPengajaranDosen() {
                       <tr>
                         <td colSpan={group.baris.some((r) => r.kategoriDosen) ? 3 : 2} className="px-5 py-4 text-[14px]">Total</td>
                         <td className="px-5 py-4 text-left">{group.totalMahasiswa}</td>
-                        <td colSpan="3"></td>
+                        <td colSpan="4"></td>
                         <td className="px-5 py-4 text-right text-[14px]">{rp(group.totalSubtotal)}</td>
                       </tr>
                     </tfoot>

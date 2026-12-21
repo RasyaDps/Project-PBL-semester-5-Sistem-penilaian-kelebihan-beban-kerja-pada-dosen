@@ -238,6 +238,7 @@ class HonorNonPengajaranController extends Controller
         };
 
         return [
+            'keterangan' => $this->keterangan($r),
             'judul' => $r->judul_aktivitas ?: $r->judul,
             'mahasiswa' => $nama,
             'jumlahMahasiswa' => $jumlah,
@@ -252,6 +253,38 @@ class HonorNonPengajaranController extends Controller
             'kategoriDosen' => in_array((string) $r->id_katgiat, ['110501', '110502', '110402', '110406', '110403', '110407', '110404', '110408'], true)
                 ? ($r->kategori_dosen ?: null) : null,
         ];
+    }
+
+    /** Keterangan per baris: alasan status/tarif, dan untuk pembimbing skripsi/TA yang berpasangan, pembagian 60/40 dan nama pembimbing lainnya. */
+    private function keterangan(object $r): ?string
+    {
+        $bagian = [];
+        if ($r->catatan_honor) {
+            $bagian[] = trim($r->catatan_honor);
+        }
+        $kodeSkripsi = ['110403', '110404', '110407', '110408'];
+        if (in_array((string) $r->id_katgiat, $kodeSkripsi, true) && $r->status_honor === 'dibayar' && (int) $r->jumlah_dosen > 1) {
+            $peran = in_array((string) $r->id_katgiat, ['110403', '110404'], true) ? 'pembimbing 1 (utama)' : 'pembimbing 2 (pendamping)';
+            $bagian[] = 'Dibimbing ' . (int) $r->jumlah_dosen . ' dosen: ' . $peran . ' mendapat ' . (int) $r->persen_tarif . '% dari tarif (SBM).';
+        }
+        if (in_array((string) $r->id_katgiat, ['110403', '110404', '110407', '110408', '110402', '110406'], true) && (int) $r->jumlah_dosen > 1) {
+            $lain = [];
+            foreach ((json_decode((string) $r->dosen, true) ?: []) as $d) {
+                if ((string) ($d['id_sdm'] ?? '') !== (string) $r->id_sdm && !empty($d['nama'])) {
+                    $lain[] = $d['nama'] . (!empty($d['kategori_kegiatan']) ? ' (' . $d['kategori_kegiatan'] . ')' : '');
+                }
+            }
+            if ($lain) {
+                $bagian[] = 'Bersama: ' . implode('; ', $lain) . '.';
+            }
+        }
+        if ((string) $r->id_katgiat === '110502') {
+            $bagian[] = 'Anggota penguji: tarif sama dengan ketua penguji.';
+        } elseif ((string) $r->id_katgiat === '110501') {
+            $bagian[] = 'Ketua penguji: tarif sama dengan anggota penguji.';
+        }
+
+        return $bagian ? implode(' ', $bagian) : null;
     }
 
     /** Kolom jabatan/golongan/prodi diambil dari tabel pegawai (hasil tarikan Academia). */
@@ -280,6 +313,4 @@ class HonorNonPengajaranController extends Controller
             ? ['kode' => 'm', 'label' => 'M']
             : ['kode' => 'bukan_m', 'label' => $k !== '' ? $k : 'Kosong'];
     }
-
 }
-
